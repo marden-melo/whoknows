@@ -106,7 +106,14 @@ O whoknows não faz nenhuma conexão de rede. Enquanto o seu comando roda, anota
 
 Ele é carregado em cada processo Node.js pela variável `NODE_OPTIONS` e copia o que passa pelos sockets antes de ser criptografado. Por isso funciona igual com `fetch`, `undici`, `http`, `https`, axios, HTTP/2, WebSocket e SMTP. Não há proxy nem certificado para instalar. Requisições, respostas e erros continuam iguais, e os testes comparam byte a byte com e sem ele.
 
-É uma ferramenta para desenvolvimento e testes, não para produção. A leitura leva uma fração de milissegundo em uma requisição comum e até cerca de meio segundo em um corpo de 5 MB, na mesma thread do seu app. Ele guarda no máximo 50 MB de conteúdo ainda não lido.
+É uma ferramenta para desenvolvimento e testes, não para produção. A leitura acontece na mesma thread do seu app. Em um Apple M4 com Node.js 24, isto foi o que ele acrescentou:
+
+- 0,1 s ao comando inteiro, uma vez
+- 25 ms e 15 MB de memória a cada processo do Node.js
+- menos de 0,1 ms a uma requisição de 1 KB, e 1,5 ms a uma de 100 KB de JSON
+- cerca de 0,1 s a um corpo de 5 MB, ou 0,25 s com `--track`
+
+Ele guarda no máximo 50 MB de conteúdo ainda não lido.
 
 ## O que ele não vê
 

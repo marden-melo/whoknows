@@ -106,7 +106,14 @@ Whoknows makes no network connection. While your command runs, notes with the sa
 
 It is loaded into each Node.js process with `NODE_OPTIONS` and copies what goes through the sockets before it is encrypted, so it works the same with `fetch`, `undici`, `http`, `https`, axios, HTTP/2, WebSocket and SMTP. There is no proxy and no certificate to install. Requests, answers and errors stay the same, and the tests compare them byte by byte with and without it.
 
-It is a tool for development and tests, not for production. Reading takes a fraction of a millisecond for a usual request and up to about half a second for a body of 5 MB, in the same thread as your app. It keeps at most 50 MB of unread content.
+It is a tool for development and tests, not for production. It reads in the same thread as your app. On an Apple M4 with Node.js 24, this is what it added:
+
+- 0.1 s to the whole command, once
+- 25 ms and 15 MB of memory to each Node.js process
+- less than 0.1 ms to a request of 1 KB, and 1.5 ms to one of 100 KB of JSON
+- about 0.1 s to a body of 5 MB, or 0.25 s with `--track`
+
+It keeps at most 50 MB of unread content.
 
 ## What it does not see
 
