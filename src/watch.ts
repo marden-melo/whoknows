@@ -4,8 +4,9 @@ import http2, { type ClientHttp2Session, type ClientHttp2Stream } from 'node:htt
 import { syncBuiltinESMExports } from 'node:module'
 import net, { type Socket } from 'node:net'
 import tls, { type TLSSocket } from 'node:tls'
+import { basename } from 'node:path'
 import { threadId, type Worker } from 'node:worker_threads'
-import { Scanner, type Finding } from './content.ts'
+import { safeName, Scanner, type Finding } from './content.ts'
 import { createLog, FOLDER_VARIABLE, readSettings, type Entry } from './log.ts'
 import { createTracker } from './track.ts'
 import {
@@ -434,23 +435,23 @@ function watchProcesses(log: (entry: Entry) => void): void {
   process.on('worker', (worker: Worker) =>
     quietly(() => log({ type: 'worker', pid: process.pid, thread: worker.threadId })),
   )
-  const check = (program: unknown, env: string[]) => {
+  const check = (program: unknown, args: unknown, env: string[]) => {
     const isNode =
       program === process.execPath || /(?:^|[\\/])node(?:\.exe)?$/i.test(String(program))
     const isWatched =
       env.some((item) => item.startsWith(`${FOLDER_VARIABLE}=`)) &&
       env.some((item) => /^NODE_OPTIONS=.*preload\.c[jt]s/i.test(item))
-    if (isNode && !isWatched) log({ type: 'escaped' })
+    if (isNode && !isWatched) log({ type: 'escaped', script: findScript(args) })
   }
 
   const prototype = ChildProcess.prototype as unknown as {
-    spawn: (options: { file?: unknown; envPairs?: string[] }) => unknown
+    spawn: (options: { file?: unknown; args?: unknown; envPairs?: string[] }) => unknown
   }
   const { spawn } = prototype
   prototype.spawn = like(spawn, function (this: unknown, ...args) {
     quietly(() => {
-      const { file, envPairs } = args[0]
-      if (envPairs) check(file, envPairs)
+      const { file, args: list, envPairs } = args[0]
+      if (envPairs) check(file, list, envPairs)
     })
     return Reflect.apply(spawn, this, args)
   })
@@ -463,13 +464,23 @@ function watchProcesses(log: (entry: Entry) => void): void {
         const { env } = (args.slice(1).find(isOptions) ?? {}) as { env?: NodeJS.ProcessEnv }
         const pairs = Object.entries(env ?? process.env).map(([key, value]) => `${key}=${value}`)
         // A command for the shell starts with the name of the program.
-        const program = name === 'execSync' ? String(args[0]).trim().split(' ')[0] : args[0]
-        check(program, pairs)
+        const words = name === 'execSync' ? String(args[0]).trim().split(' ') : undefined
+        check(words?.[0] ?? args[0], words ?? args[1], pairs)
       })
       return Reflect.apply(original, this, args)
     })
     Object.assign(childProcess, { [name]: wrapper })
   }
+}
+
+/** The name of the file that Node.js was asked to run, to say which process it was. */
+function findScript(args: unknown): string | null {
+  if (!Array.isArray(args)) return null
+  const isScript = (item: unknown, index: number) =>
+    /^[^-].*\.[cm]?[jt]s$/.test(String(item)) &&
+    !/^(?:-r|--require|--import|--(?:experimental-)?loader)$/.test(String(args[index - 1]))
+  const script = args.find(isScript) as string | undefined
+  return script === undefined ? null : safeName(basename(script))
 }
 
 /** Gives a wrapper the name and length of the function it stands for. */

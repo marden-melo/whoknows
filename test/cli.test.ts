@@ -208,7 +208,11 @@ suite('the command', { concurrency: 4 }, () => {
           ${name}(process.execPath, ['--eval', ''], { env: { PATH: process.env.PATH } })`),
       ),
     )
-    for (const { report } of child) assert.equal(report.hosts[0]!.host, '(a child process)')
+    for (const { report } of child) assert.equal(report.hosts[0]!.host, '(child process of node)')
+    const named = await watch(`
+      import { spawnSync } from 'node:child_process'
+      spawnSync(process.execPath, ['--require', 'node:fs', '/a/watchdog.js', 'maria'], { env: {} })`)
+    assert.equal(named.report.hosts[0]!.host, '(child process watchdog.js)')
     const normal = await watch(`
       import { spawnSync } from 'node:child_process'
       import { Worker } from 'node:worker_threads'

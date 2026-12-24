@@ -13,7 +13,7 @@ export type Entry =
   /** It started a worker thread, which should tell that it is being watched. */
   | { type: 'worker'; pid: number; thread: number }
   /** It started a Node.js process that can't be watched. */
-  | { type: 'escaped' }
+  | { type: 'escaped'; script: string | null }
   | { type: 'host'; id: number; name: string; local: boolean }
   /** Something started to be sent. */
   | { type: 'open'; id: number }

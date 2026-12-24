@@ -318,7 +318,7 @@ export class Scanner {
  * Keeps names that a program would use, such as `user.email`, and replaces what may be data, such
  * as an address or a document used as a key. It looks at the whole name before its parts.
  */
-const safeName = (name: string): string =>
+export const safeName = (name: string): string =>
   remember(safeNames, name, () => {
     const isName = /^[\w$-]{1,40}(?:\.[\w$-]{1,40})*$/.test(name)
     const hasNumber = /\d{4}|(?:\d.*){6}/.test(name)

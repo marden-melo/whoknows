@@ -17,7 +17,6 @@ export interface Report {
   hosts: HostReport[]
 }
 
-const CHILD = '(a child process)'
 const WORKER = '(a worker thread)'
 const OWN_ENV = 'the app started it with an env that leaves out NODE_OPTIONS'
 
@@ -39,8 +38,9 @@ export class Collector {
       thread.pid = entry.pid
       this.#started.add(`${entry.pid} ${entry.thread}`)
     } else if (entry.type === 'worker') this.#workers.add(`${entry.pid} ${entry.thread}`)
-    else if (entry.type === 'escaped') this.addUnwatched(CHILD, OWN_ENV)
-    else if (entry.type === 'end') thread.pid = undefined
+    else if (entry.type === 'escaped') {
+      this.addUnwatched(`(child process ${entry.script ?? 'of node'})`, OWN_ENV)
+    } else if (entry.type === 'end') thread.pid = undefined
     else if (entry.type === 'failed') this.failure = entry.reason
     else if (entry.type === 'host') {
       const { name, local } = entry
