@@ -132,7 +132,7 @@ interface Connection {
   /** Undefined until the first byte. */
   conversation?: Conversation
   /** Given by the app before the TLS connection was accepted. If it is refused, they never leave. */
-  early?: Buffer[] | undefined
+  early?: Uint8Array[] | undefined
 }
 
 /** The parts of `net` that are not in its documentation, checked before they are used. */
@@ -209,7 +209,8 @@ function watchSockets(context: Context): () => void {
         if (!socket.destroyed) send(socket, connection, early)
       })
     }
-    early.push(...chunks.map((chunk) => Buffer.from(chunk)))
+    // Not copied: the app can't change them before Node.js says that they were written.
+    early.push(...chunks)
   }
 
   prototype._writeGeneric = like(write, function (this: Socket & Internals, ...args) {
@@ -345,7 +346,7 @@ function watchStreams(prototype: StreamPrototype, requests: WeakMap<object, Send
       if (!sending) return
       for (const chunk of readChunks(isList, data, encoding)) {
         if (sending.request) sending.request.write(chunk)
-        else sending.early.push(Buffer.from(chunk))
+        else sending.early.push(chunk)
       }
     })
   const end = (stream: object) =>

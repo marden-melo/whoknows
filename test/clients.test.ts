@@ -135,12 +135,15 @@ suite('clients', { concurrency: 4 }, () => {
       import nodemailer from 'nodemailer'
       const server = net.createServer((socket) => {
         let isMessage = false
+        let text = ''
         socket.write('220 ready\\r\\n')
         socket.on('data', (data) => {
-          const text = String(data)
-          if (isMessage && !text.endsWith('\\r\\n.\\r\\n')) return
+          // The end of the message can come in more than one piece.
+          text += data
+          if (isMessage ? !text.endsWith('\\r\\n.\\r\\n') : !text.endsWith('\\n')) return
           isMessage = /^DATA/.test(text)
           socket.write(isMessage ? '354 go\\r\\n' : /^QUIT/.test(text) ? '221 bye\\r\\n' : '250 ok\\r\\n')
+          text = ''
         }).on('error', () => {})
       })
       await new Promise((done) => server.listen(0, done))

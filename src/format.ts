@@ -9,7 +9,7 @@ const createPaint = (color: boolean): Paint =>
   color ? (style, text) => styleText(style, text, { validateStream: false }) : (_, text) => text
 
 /** How many places are shown for each kind of data. The rest is counted. */
-const MAX_PLACES = 3
+const MAX_PLACES = 2
 
 const PART: Record<Part, string> = {
   url: 'URL',
@@ -19,7 +19,7 @@ const PART: Record<Part, string> = {
   envelope: 'SMTP envelope',
 }
 
-/** The report as text, with one line per host and one more for what was not read there. */
+/** The report as text. A host has a line for each thing that is known about it. */
 export function formatReport(report: Report, { color = false, local = false } = {}): string {
   const paint = createPaint(color)
   const shown = report.hosts.filter((host) => local || !host.local)
@@ -27,7 +27,7 @@ export function formatReport(report: Report, { color = false, local = false } = 
   const lines = [paint('bold', 'whoknows'), '']
   const width = Math.max(...shown.map(({ host }) => host.length), 0)
   for (const item of shown) {
-    const facts: string[] = describeFindings(item.found, paint)
+    const facts = describeFindings(item.found, paint)
     if (item.notInspected.length) {
       facts.push(`${paint('yellow', 'not inspected:')} ${item.notInspected.join(', ')}`)
     }
@@ -54,7 +54,7 @@ function summarize(hosts: HostReport[]): string {
   return unread ? `${summary} ${unread} could not be fully inspected.` : summary
 }
 
-/** Kinds that were in the same places share a line. */
+/** One line for each kind. Those that were in the same places share it. */
 function describeFindings(found: Finding[], paint: Paint): string[] {
   const places = new Map<string, string[]>()
   for (const finding of found) {
@@ -62,11 +62,12 @@ function describeFindings(found: Finding[], paint: Paint): string[] {
   }
   const kinds = new Map<string, string[]>()
   for (const [kind, list] of places) {
+    // The shortest names are the ones closest to what the app itself wrote.
+    list.sort((a, b) => a.length - b.length)
     const text = list.slice(0, MAX_PLACES).join(', ') + more(list.length - MAX_PLACES)
     kinds.set(text, [...(kinds.get(text) ?? []), kind])
   }
-  const parts = [...kinds].map(([text, names]) => `${paint('cyan', names.join(', '))} in ${text}`)
-  return parts.length ? [parts.join('; ')] : []
+  return [...kinds].map(([text, names]) => `${paint('cyan', names.join(', '))} in ${text}`)
 }
 
 const more = (count: number) => (count > 0 ? ` and ${count} more` : '')
