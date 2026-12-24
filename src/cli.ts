@@ -136,7 +136,9 @@ function readAccepted(file: string): Accepted {
     return parseAccepted(readFileSync(file, 'utf8'))
   } catch (error) {
     const { code, message } = error as NodeJS.ErrnoException
-    const reason = code === 'ENOENT' ? 'there is no such file.' : message
+    // The original message of a SyntaxError has a piece of the file.
+    const text = error instanceof SyntaxError ? 'it is not valid JSON.' : message
+    const reason = code === 'ENOENT' ? 'there is no such file.' : text
     throw new Error(
       `Could not read ${file}: ${reason}\nTo make a new one: whoknows --save <file> -- <command>`,
       { cause: error },

@@ -98,9 +98,9 @@ O código de saída do seu comando é mantido. Se ele for 0, o whoknows termina 
 
 ## O que ele faz com os dados
 
-Os valores nunca são mostrados, salvos ou enviados. O relatório tem endereços, tipos e nomes de campos. Um nome que parece um dado, como um e-mail usado como chave, vira `*`, mas o nome de uma pessoa usado como chave apareceria.
+Os valores nunca são mostrados, salvos ou enviados. O relatório tem endereços, tipos e nomes de campos. Um nome que parece um dado, como um e-mail usado como chave, vira `*`, e um endereço como `52998224725.example.com` vira `***.example.com`. O nome de uma pessoa usado como chave ou como endereço apareceria.
 
-O whoknows não faz nenhuma conexão de rede. Enquanto o seu comando roda, anotações com o mesmo conteúdo do relatório ficam em uma pasta temporária que só o seu usuário pode abrir, junto com os valores que você passou em `--track`. A pasta é apagada no fim.
+O whoknows não faz nenhuma conexão de rede. Enquanto o seu comando roda, anotações com o mesmo conteúdo do relatório ficam em uma pasta temporária que só o seu usuário pode abrir, junto com os valores que você passou em `--track`. A pasta é apagada no fim, mas continua lá se o próprio whoknows for morto com `kill -9`.
 
 ## O que ele faz com o seu app
 

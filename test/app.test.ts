@@ -236,6 +236,18 @@ suite('privacy', () => {
     assert.ok(factsOf(report, port).length > 5)
   })
 
+  test('data in the name of a host or of a header is found, and not printed', async () => {
+    const { port } = await serveRaw()
+    const { report } = await watch(`
+      import net from 'node:net'
+      import { once } from 'node:events'
+      const socket = net.connect(${port}, 'localhost')
+      socket.write('GET http://52998224725.shop.example.org/ HTTP/1.1\\r\\nmaria@example.com: maria@example.com\\r\\nx-end: ${END}\\r\\n\\r\\n')
+      await once(socket, 'data')
+      socket.destroy()`)
+    assert.deepEqual(factsOf(report, '***.example.org'), ['cpf url', 'email header *'])
+  })
+
   test('it makes no connection of its own', async () => {
     const guard = join(folder, 'guard.mjs')
     const calls = join(folder, 'calls.txt')

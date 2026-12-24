@@ -126,8 +126,11 @@ suite('accepted', { concurrency: 2 }, () => {
   test('a file that is something else is refused before running anything', async () => {
     const wrong = join(folder, 'wrong.json')
     writeFileSync(wrong, '{"format":1,"accepted":{"a":"email"}}')
+    const data = join(folder, 'data.csv')
+    writeFileSync(data, 'maria@example.com')
     for (const args of [
       ['--baseline', wrong],
+      ['--baseline', data],
       ['--save', wrong],
       ['--baseline', join(folder, 'nothing.json')],
     ]) {
@@ -135,6 +138,7 @@ suite('accepted', { concurrency: 2 }, () => {
       assert.equal(code, 2)
       assert.equal(stdout, '')
       assert.match(stderr, /Could not read/)
+      assert.doesNotMatch(stderr, /maria/)
     }
   })
 })

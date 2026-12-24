@@ -8,7 +8,8 @@ import { basename } from 'node:path'
 import { threadId, type Worker } from 'node:worker_threads'
 import { safeName, Scanner, type Finding } from './content.ts'
 import { createLog, FOLDER_VARIABLE, readSettings, type Entry } from './log.ts'
-import { createTracker } from './track.ts'
+import { findKinds } from './kinds.ts'
+import { createTracker, type Tracker } from './track.ts'
 import {
   Conversation,
   isLocal,
@@ -32,9 +33,10 @@ export function start(): void {
   const { tracked } = readSettings(folder)
   const log = createLog(folder)
   const queue = createQueue()
+  const tracker = createTracker(tracked)
   const context: Context = {
-    scanner: new Scanner(createTracker(tracked)),
-    destination: createDestinations(log),
+    scanner: new Scanner(tracker),
+    destination: createDestinations(log, tracker),
     later: queue.add,
   }
   log({ type: 'start', pid: process.pid, thread: threadId })
@@ -82,18 +84,29 @@ function createQueue() {
 }
 
 /** Writes each host, and each new thing about it, once. */
-function createDestinations(log: (entry: Entry) => void): Context['destination'] {
+function createDestinations(log: (entry: Entry) => void, tracker: Tracker): Context['destination'] {
   const known = new Map<string, Destination>()
   return (target) => {
-    const name = describeTarget(target)
+    const { name, kinds } = hideData(describeTarget(target), tracker)
     let destination = known.get(name)
     if (!destination) {
       const id = known.size
       log({ type: 'host', id, name, local: isLocal(target) })
       known.set(name, (destination = createDestination(id, log)))
+      for (const kind of kinds) destination.found({ kind, part: 'url', field: null, as: null })
     }
     return destination
   }
+}
+
+/** Data can be in the name of the host too, as in `my-user.example.com`. */
+function hideData(name: string, tracker: Tracker): { name: string; kinds: string[] } {
+  const labels = name.split('.')
+  const own = labels.slice(0, -2).join('.')
+  // Documents have no punctuation there.
+  const kinds = [...findKinds(own, 'cpf iban'), ...tracker(own).map((item) => item.name)]
+  // Not `*`, which stands for any name in the file of accepted data.
+  return { name: kinds.length ? `***.${labels.slice(-2).join('.')}` : name, kinds }
 }
 
 function createDestination(id: number, log: (entry: Entry) => void): Destination {

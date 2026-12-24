@@ -61,6 +61,12 @@ export class Scanner {
     )
   }
 
+  /** A content type or encoding for the report, or nothing if it is not a usual one. */
+  #format(type: string): string {
+    const name = type.split(';')[0]!.trim()
+    return /^[\w.+/-]{1,80}$/.test(name) && !/\d{5}/.test(name) && this.#isPlain(name) ? name : ''
+  }
+
   /** Runs one step of the reading. If it fails, the content counts as not read. */
   #attempt(out: Output, action: () => void): void {
     try {
@@ -79,7 +85,7 @@ export class Scanner {
   }
 
   header(name: string, value: string, out: Output): void {
-    this.#attempt(out, () => this.#text(value, name.toLowerCase(), 'header', out))
+    this.#attempt(out, () => this.#text(value, safeName(name.toLowerCase()), 'header', out))
   }
 
   envelope(line: string, out: Output): void {
@@ -95,7 +101,7 @@ export class Scanner {
     if (cut) out.unread(TOO_BIG)
     this.#attempt(out, () => {
       const { headers, content } = readPart(bytes)
-      for (const [name, value] of headers) this.#text(value, name, 'header', out)
+      for (const [name, value] of headers) this.#text(value, safeName(name), 'header', out)
       this.#part(headers, content, cut, null, 'body', out, 0)
     })
   }
@@ -109,7 +115,7 @@ export class Scanner {
       if (!name || name === 'identity') continue
       if (cut) return
       const decode = DECODERS[name]
-      if (!decode) return out.unread(`content-encoding ${tidy(name)}`)
+      if (!decode) return out.unread(`${this.#format(name) || 'unknown'} content-encoding`)
       const decoded = decompress(decode, content, out)
       if (!decoded) return
       content = decoded
@@ -128,7 +134,7 @@ export class Scanner {
     }
     const text = readText(content, type, cut)
     if (text === undefined) {
-      out.unread(`${tidy(type.split(';')[0]!) || 'binary'} content`)
+      out.unread(`${this.#format(type) || 'binary'} content`)
       // Names and addresses are often in there as plain text.
       return this.#leaf(content.toString('utf8').replace(/\p{Cc}/gu, '\n'), field, part, out, null)
     }
@@ -295,7 +301,7 @@ export class Scanner {
     }
     const decode = findCompression(start)
     if (!decode && type === undefined && token.length < FILE_IN_BASE64) return
-    if (!decode) return out.unread(`${tidy(type ?? '') || 'binary'} content in base64`)
+    if (!decode) return out.unread(`${this.#format(type ?? '') || 'binary'} content in base64`)
     const bytes = decompress(decode, Buffer.from(token, 'base64'), out)
     const text = bytes && readText(bytes, '')
     if (text !== undefined) this.#text(text, field, part, out, 'base64', depth + 1)
@@ -347,9 +353,6 @@ function formName(name: string, parent: string | null = null): string | null {
   }
   return path
 }
-
-/** Something that the app wrote, such as a content type, made safe to print. */
-export const tidy = (name: string): string => /^[\w.+/-]{1,60}/.exec(name.trim())?.[0] ?? ''
 
 type Decoder = (bytes: Buffer, options: { maxOutputLength: number }) => Buffer
 

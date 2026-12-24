@@ -123,7 +123,10 @@ suite('compressed', () => {
     assert.deepEqual(body('nonsense', { encoding: 'gzip' }), [
       '? compressed content that could not be read',
     ])
-    assert.deepEqual(body('nonsense', { encoding: 'secret' }), ['? content-encoding secret'])
+    assert.deepEqual(body('nonsense', { encoding: 'maria@example.com' }), [
+      '? unknown content-encoding',
+    ])
+    assert.deepEqual(body('nonsense', { encoding: 'secret' }), ['? secret content-encoding'])
     const bomb = zlib.gzipSync(Buffer.alloc(30 * 1024 * 1024))
     assert.deepEqual(body(bomb, { encoding: 'gzip' }), ['? a body over 5 MB'])
   })

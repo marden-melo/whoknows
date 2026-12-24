@@ -98,9 +98,9 @@ The exit code of your command is kept. If it is 0, whoknows exits with 1 when so
 
 ## What it does with the data
 
-The values are never printed, saved or sent. The report has hosts, kinds and the names of the fields. A name that looks like data itself, such as an e-mail used as a key, becomes `*`, but a person's name used as a key would show.
+The values are never printed, saved or sent. The report has hosts, kinds and the names of the fields. A name that looks like data itself, such as an e-mail used as a key, becomes `*`, and a host such as `52998224725.example.com` becomes `***.example.com`. A person's name used as a key or as a host would show.
 
-Whoknows makes no network connection. While your command runs, notes with the same content as the report stay in a temporary folder that only your user can open, next to the values you gave to `--track`. The folder is deleted at the end.
+Whoknows makes no network connection. While your command runs, notes with the same content as the report stay in a temporary folder that only your user can open, next to the values you gave to `--track`. The folder is deleted at the end, but it stays there if whoknows itself is killed with `kill -9`.
 
 ## What it does to your app
 
