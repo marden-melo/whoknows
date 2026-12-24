@@ -72,6 +72,8 @@ npx whoknows --save whoknows.json -- npm test
 npx whoknows --baseline whoknows.json -- npm test
 ```
 
+A request that a mock answers, as with nock or MSW, never leaves your app, so it is not in the report.
+
 The file has hosts and kinds, and you can edit it. A name such as `*.ingest.sentry.io` covers all the hosts that end like that:
 
 ```json
@@ -104,7 +106,7 @@ Whoknows makes no network connection. While your command runs, notes with the sa
 
 ## What it does to your app
 
-It is loaded into each Node.js process with `NODE_OPTIONS` and copies what goes through the sockets before it is encrypted, so it works the same with `fetch`, `undici`, `http`, `https`, axios, HTTP/2, WebSocket and SMTP. There is no proxy and no certificate to install. Requests, answers and errors stay the same, and the tests compare them byte by byte with and without it.
+It is loaded into each Node.js process with `NODE_OPTIONS` and copies what goes through the sockets before it is encrypted, so it works the same with `fetch`, `undici`, `http`, `https`, axios, HTTP/2, WebSocket and SMTP. There is no proxy and no certificate to install. Requests, answers and errors stay the same, and the tests compare them byte by byte with and without it. Only the trace of an error can have one line more.
 
 It is a tool for development and tests, not for production. It reads in the same thread as your app. On an Apple M4 with Node.js 24, this is what it added:
 
@@ -122,9 +124,9 @@ It keeps at most 50 MB of unread content.
 - **Programs that are not Node.js**, such as `curl` or a Python script, and native add-ons that open their own connections.
 - **HTTP/3.**
 - **What services do later**, or data that comes back in the answers.
-- **Databases.** The connection is listed as `not inspected`. It does not read the queries.
+- **Databases.** The connection is listed as `not inspected`, or left out if the database is on this same computer. It does not read the queries.
 - **A process or worker thread that your app starts with an `env` of its own**, without `NODE_OPTIONS`, or an npm script that replaces that variable. The report has a `not inspected` line for them.
-- Text that is encrypted or hashed by your app, unless it is a hash of a tracked value.
+- **Text that your app encrypts or hashes**, unless it is a hash of a tracked value.
 
 When you run it through `npm`, connections made by npm itself are in the report too. If a library looks up the address by itself and connects without TLS, the report can show the IP address in place of the name.
 

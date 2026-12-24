@@ -49,7 +49,7 @@ Ele procura no endereço, nos cabeçalhos e no corpo, e dentro de JSON, formulá
 
 Um CPF ou CNPJ sem a pontuação de sempre só conta se o nome do campo ou o texto logo antes disser o que ele é, ou se o CNPJ for da filial `0001`, a mais comum. Um em cada cem números desse tamanho passa nos dígitos verificadores por acaso. Pelo mesmo motivo, um número de cartão sem espaços em um campo como `order_id` fica de fora. Em outros lugares, cerca de dois em cada cem números aleatórios de 16 dígitos ainda parecem um cartão.
 
-Nomes, endereços e datas de nascimento parecem um texto qualquer, então ele não os encontra sozinho. Informe o valor que você vai usar no teste:
+Nomes de pessoas, endereços de rua e datas de nascimento parecem um texto qualquer, então ele não os encontra sozinho. Informe o valor que você vai usar no teste:
 
 ```sh
 npx whoknows --track "Maria Silva" --track address="Rua das Flores, 12" -- npm run dev
@@ -71,6 +71,8 @@ Veja o relatório e aceite o que está certo. Depois, faça os testes falharem q
 npx whoknows --save whoknows.json -- npm test
 npx whoknows --baseline whoknows.json -- npm test
 ```
+
+Uma requisição respondida por um mock, como o nock ou o MSW, nunca sai do seu app e por isso não aparece no relatório.
 
 O arquivo tem endereços e tipos, e você pode editá-lo. Um nome como `*.ingest.sentry.io` vale para todos os endereços que terminam assim:
 
@@ -104,7 +106,7 @@ O whoknows não faz nenhuma conexão de rede. Enquanto o seu comando roda, anota
 
 ## O que ele faz com o seu app
 
-Ele é carregado em cada processo Node.js pela variável `NODE_OPTIONS` e copia o que passa pelos sockets antes de ser criptografado. Por isso funciona igual com `fetch`, `undici`, `http`, `https`, axios, HTTP/2, WebSocket e SMTP. Não há proxy nem certificado para instalar. Requisições, respostas e erros continuam iguais, e os testes comparam byte a byte com e sem ele.
+Ele é carregado em cada processo Node.js pela variável `NODE_OPTIONS` e copia o que passa pelos sockets antes de ser criptografado. Por isso funciona igual com `fetch`, `undici`, `http`, `https`, axios, HTTP/2, WebSocket e SMTP. Não há proxy nem certificado para instalar. Requisições, respostas e erros continuam iguais, e os testes comparam byte a byte com e sem ele. Só o rastro (stack trace) de um erro pode ter uma linha a mais.
 
 É uma ferramenta para desenvolvimento e testes, não para produção. A leitura acontece na mesma thread do seu app. Em um Apple M4 com Node.js 24, isto foi o que ele acrescentou:
 
@@ -122,9 +124,9 @@ Ele guarda no máximo 50 MB de conteúdo ainda não lido.
 - **Programas que não são Node.js**, como o `curl` ou um script em Python, e módulos nativos que abrem as próprias conexões.
 - **HTTP/3.**
 - **O que os serviços fazem depois**, ou os dados que voltam nas respostas.
-- **Bancos de dados.** A conexão aparece como `not inspected`. Ele não lê as consultas.
+- **Bancos de dados.** A conexão aparece como `not inspected`, ou fica de fora se o banco estiver neste mesmo computador. Ele não lê as consultas.
 - **Um processo ou worker thread que o seu app inicia com `env` próprio**, sem `NODE_OPTIONS`, ou um script do npm que substitui essa variável. O relatório tem uma linha `not inspected` para eles.
-- Texto criptografado ou em hash pelo seu app, a não ser que seja o hash de um valor informado em `--track`.
+- **Texto que o seu app criptografa ou transforma em hash**, a não ser que seja o hash de um valor informado em `--track`.
 
 Quando você roda pelo `npm`, as conexões do próprio npm também aparecem. Se uma biblioteca descobre o endereço IP sozinha e se conecta sem TLS, o relatório pode mostrar o IP no lugar do nome.
 

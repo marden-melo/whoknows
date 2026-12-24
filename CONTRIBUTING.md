@@ -23,21 +23,21 @@ node src/cli.ts -- node your-app.js
 
 ## Where things are
 
-| File                  | What it does                                                              |
-| --------------------- | ------------------------------------------------------------------------- |
-| `src/preload.cts`     | What `NODE_OPTIONS` loads into each process and worker thread             |
-| `src/watch.ts`        | Wraps the sockets, the HTTP/2 streams and UDP, and passes on a copy       |
-| `src/wire.ts`         | Reads HTTP/1, WebSocket and SMTP from the bytes and finds the destination |
-| `src/content.ts`      | Decodes the content and says in which field something was                 |
-| `src/kinds.ts`        | Recognizes the kinds of data                                              |
-| `src/track.ts`        | Looks for the values given to `--track`                                   |
-| `src/log.ts`          | The notes that the processes leave for the command line                   |
-| `src/report.ts`       | Joins the notes into a report                                             |
-| `src/accepted.ts`     | The file used by `--save` and `--baseline`                                |
-| `src/run.ts`          | Runs your command and waits for its processes                             |
-| `src/node-options.ts` | Adds the preload to `NODE_OPTIONS`                                        |
-| `src/format.ts`       | The text it prints                                                        |
-| `src/cli.ts`          | The command line                                                          |
+| File                  | What it does                                                                    |
+| --------------------- | ------------------------------------------------------------------------------- |
+| `src/preload.cts`     | What `NODE_OPTIONS` loads into each process and worker thread                   |
+| `src/watch.ts`        | Wraps the sockets, HTTP/2, UDP and the start of processes, and passes on a copy |
+| `src/wire.ts`         | Reads HTTP/1, WebSocket and SMTP from the bytes and finds the destination       |
+| `src/content.ts`      | Decodes the content and says in which field something was                       |
+| `src/kinds.ts`        | Recognizes the kinds of data                                                    |
+| `src/track.ts`        | Looks for the values given to `--track`                                         |
+| `src/log.ts`          | The notes that the processes leave for the command line                         |
+| `src/report.ts`       | Joins the notes into a report                                                   |
+| `src/accepted.ts`     | The file used by `--save` and `--baseline`                                      |
+| `src/run.ts`          | Runs your command and waits for its processes                                   |
+| `src/node-options.ts` | Adds the preload to `NODE_OPTIONS`                                              |
+| `src/format.ts`       | The text it prints                                                              |
+| `src/cli.ts`          | The command line                                                                |
 
 ## Rules that keep it trustworthy
 
