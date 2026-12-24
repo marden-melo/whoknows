@@ -35,7 +35,7 @@ export const BODY_LIMIT = 5 * MB
 const DECODED_LIMIT = 20 * MB
 export const TOO_BIG = `a body over ${BODY_LIMIT / MB} MB`
 
-const MAX_DEPTH = 5
+const MAX_DEPTH = 8
 const BASE64 = /[\w+/-]{16,}={0,2}/g
 /** What comes before a file that is written inside the text, as in `data:image/png;base64,`. */
 const DATA_URL = /data:([\w.+/-]*)[^,\s"']{0,100},$/
@@ -254,7 +254,14 @@ export class Scanner {
     if (text.length < SHORTEST) return
     if (depth < MAX_DEPTH && this.#json(text, field, part, out, as, depth + 1)) return
     this.#leaf(text, field, part, out, as)
-    if (depth >= MAX_DEPTH) return
+    if (depth >= MAX_DEPTH) {
+      const isEncoded = ([token]: RegExpExecArray) =>
+        readText(Buffer.from(token.slice(0, FILE_IN_BASE64), 'base64'), '', true) !== undefined
+      if (/%[\da-f]{2}/i.test(text) || [...text.matchAll(BASE64)].some(isEncoded)) {
+        out.unread('content inside too many encodings')
+      }
+      return
+    }
     if (/%[\da-f]{2}/i.test(text)) {
       const decoded = text.replace(/(?:%[\da-f]{2})+/gi, (run) =>
         Buffer.from(run.replaceAll('%', ''), 'hex').toString(),

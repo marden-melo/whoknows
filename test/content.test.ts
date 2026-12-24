@@ -106,6 +106,16 @@ suite('compressed', () => {
     )
   }
 
+  test('encoded many times', () => {
+    const encode = (times: number) => {
+      let text = EMAIL
+      for (let round = 0; round < times; round++) text = Buffer.from(text).toString('base64')
+      return body(text)
+    }
+    assert.deepEqual(encode(5), ['email body base64'])
+    assert.deepEqual(encode(12), ['? content inside too many encodings'])
+  })
+
   test('inside base64, whatever the size', () => {
     const data = zlib.gzipSync(EMAIL).toString('base64')
     assert.deepEqual(body(JSON.stringify({ data })), ['email body data base64'])

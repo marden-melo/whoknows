@@ -1,4 +1,4 @@
-import { styleText } from 'node:util'
+import { stripVTControlCharacters, styleText } from 'node:util'
 import { NOT_INSPECTED, type Unexpected } from './accepted.ts'
 import type { Finding, Part } from './content.ts'
 import type { HostReport, News, Report } from './report.ts'
@@ -19,29 +19,41 @@ const PART: Record<Part, string> = {
   envelope: 'SMTP envelope',
 }
 
-/** The report as text. A host has a line for each thing that is known about it. */
-export function formatReport(report: Report, { color = false, local = false } = {}): string {
+/**
+ * The report as text. A host has a line for each thing that is known about it, in a second column
+ * if the terminal has room for that.
+ */
+export function formatReport(
+  report: Report,
+  { color = false, local = false, columns = Infinity } = {},
+): string {
   const paint = createPaint(color)
   const shown = report.hosts.filter((host) => local || !host.local)
   const hidden = report.hosts.filter((host) => !shown.includes(host))
   const lines = [paint('bold', 'whoknows'), '']
   const width = Math.max(...shown.map(({ host }) => host.length), 0)
-  for (const item of shown) {
+  const rows = shown.map((item) => {
     const facts = describeFindings(item.found, paint)
     if (item.notInspected.length) {
       facts.push(`${paint('yellow', 'not inspected:')} ${item.notInspected.join(', ')}`)
     }
     if (!facts.length) facts.push(paint('dim', 'nothing found'))
-    facts.forEach((fact, index) =>
-      lines.push(`${(index ? '' : item.host).padEnd(width)}  ${fact}`.trimEnd()),
-    )
+    return { host: item.host, facts }
+  })
+  const longest = Math.max(
+    ...rows.flatMap(({ facts }) => facts.map((fact) => stripVTControlCharacters(fact).length)),
+  )
+  const isNarrow = width + 2 + longest > columns
+  for (const { host, facts } of rows) {
+    if (isNarrow) lines.push(host, ...facts.map((fact) => `  ${fact}`))
+    else facts.forEach((fact, i) => lines.push(`${(i ? '' : host).padEnd(width)}  ${fact}`))
   }
   if (shown.length) lines.push('', summarize(shown))
   else lines.push('Nothing was sent to another computer while it ran.')
   if (hidden.length) {
     const names = hidden.map(({ host }) => host)
     const some = names.slice(0, MAX_PLACES).join(', ') + more(names.length - MAX_PLACES)
-    lines.push(`Left out, on this computer: ${some}. Use --local to see.`)
+    lines.push(`Left out, on this computer: ${some}. Add --local to include this.`)
   }
   return lines.join('\n')
 }

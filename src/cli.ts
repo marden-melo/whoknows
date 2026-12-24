@@ -96,7 +96,7 @@ async function main(args: string[]): Promise<number> {
   const relevant: Report = { ...report, hosts: report.hosts.filter((host) => local || !host.local) }
   const unexpected = baseline && findUnexpected(relevant, baseline)
   if (json) console.log(JSON.stringify({ ...report, unexpected }, null, 2))
-  else console.error(`\n${formatReport(report, { color, local })}`)
+  else console.error(`\n${formatReport(report, { color, local, columns: process.stderr.columns })}`)
   if (saveFile !== undefined) save(saveFile, accept(relevant, before))
   if (!unexpected) return code
   console.error(`\n${formatUnexpected(unexpected, baselineFile!)}`)

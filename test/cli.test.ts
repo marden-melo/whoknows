@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { suite, test } from 'node:test'
 import { accept, findUnexpected, parseAccepted } from '../src/accepted.ts'
-import type { HostReport } from '../src/report.ts'
+import { formatReport } from '../src/format.ts'
+import type { HostReport, Report } from '../src/report.ts'
 import { VERSION } from '../src/version.ts'
 import { app, factsOf, folder, serveRaw, watch, whoknows } from './helpers.ts'
 
@@ -26,6 +27,18 @@ suite('output', { concurrency: 4 }, () => {
     assert.match(stderr, new RegExp(`^localhost:${first.port} +cpf, email in body$`, 'm'))
     assert.match(stderr, new RegExp(`^localhost:${second.port} +nothing found$`, 'm'))
     assert.match(stderr, /^1 of 2 hosts got data that whoknows recognizes\.$/m)
+  })
+
+  test('the host has a line of its own in a narrow terminal', () => {
+    const finding = { kind: 'email', part: 'body', field: 'user.email', as: null } as const
+    const host = { host: 'api.example.com', local: false, sent: 1, notInspected: [] }
+    const report = { format: 1, hosts: [{ ...host, found: [finding] }] } as const
+    const format = (columns: number) =>
+      formatReport(structuredClone(report) as unknown as Report, { columns })
+        .split('\n')
+        .slice(2, 4)
+    assert.deepEqual(format(80), ['api.example.com  email in body user.email', ''])
+    assert.deepEqual(format(30), ['api.example.com', '  email in body user.email'])
   })
 
   test('this same computer is left out, and that is said', async () => {
