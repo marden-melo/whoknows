@@ -132,7 +132,9 @@ async function start(program: string, args: string[], options: SpawnOptions) {
     // They are not found, or are refused as invalid when written as npm.cmd.
     const { code } = error as NodeJS.ErrnoException
     if (windows && ['ENOENT', 'EINVAL'].includes(code!) && (await onWindowsPath(program))) {
-      const line = [program, ...args].map((part) => `"${part.replaceAll('"', '""')}"`).join(' ')
+      // In quotes, npm.cmd would look for npm in the current folder instead of its own.
+      const name = /^[\w.-]+$/.test(program) ? program : `"${program}"`
+      const line = [name, ...args.map((arg) => `"${arg.replaceAll('"', '""')}"`)].join(' ')
       return spawned(spawn(line, { ...options, shell: true }))
     }
     if (code !== 'ENOENT') {
