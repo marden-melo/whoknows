@@ -15,6 +15,10 @@ suite('found', () => {
     ['American Express card', 'card', '3782 822463 10005'],
     ['Elo card', 'card', '6362970000457013'],
     ['CPF', 'cpf', 'CPF: 529.982.247-25'],
+    ['CPF with part of the punctuation, after its name', 'cpf', 'CPF 529982247-25'],
+    ['CNPJ with part of the punctuation', 'cnpj', '11222333/0001-81'],
+    ['e-mail with accents', 'email', 'josé@exämple.com'],
+    ['card with dots', 'card', '4242.4242.4242.4242'],
     ['CPF without punctuation, in its field', 'cpf', '52998224725', 'customer.cpf'],
     ['CPF without punctuation, after its name', 'cpf', 'my cpf is: 52998224725', 'note'],
     ['CNPJ', 'cnpj', '11.222.333/0001-81'],
@@ -26,6 +30,7 @@ suite('found', () => {
     ['phone in its field', 'phone', '11987654321', 'customer.phone_number'],
     ['IBAN', 'iban', 'DE89 3704 0044 0532 0130 00'],
     ['IBAN without spaces', 'iban', 'GB82WEST12345698765432'],
+    ['IBAN in lower case, in its field', 'iban', 'de89370400440532013000', 'iban'],
     ['more than one', 'cpf email', 'maria@example.com 529.982.247-25'],
   ]
   for (const [name, kind, text, field] of cases) {
@@ -51,9 +56,11 @@ suite('left alone', () => {
     ['CPF with a wrong digit', '529.982.247-26'],
     ['CPF with one repeated digit', '111.111.111-11'],
     ['eleven digits that only look like a CPF', '52998224725', 'order'],
+    ['part of the punctuation without a name', '529982247-25'],
     ['CNPJ with a wrong digit', '11.222.333/0001-82'],
     ['time zone', '2026-12-23T10:00:00+0300'],
     ['IBAN with a wrong digit', 'DE88370400440532013000'],
+    ['IBAN in lower case without a name', 'de89370400440532013000'],
     ['IP address', '203.0.113.195'],
   ]
   for (const [name, text, field] of cases) {

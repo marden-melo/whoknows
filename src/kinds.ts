@@ -11,7 +11,7 @@ export function findKinds(text: string, field = ''): Set<Kind> {
   if (text.length < 10) return kinds
   // This one can have letters, but it ends with two digits.
   if (/\d\d(?!\w)/.test(text) && hasCnpj(text, field)) kinds.add('cnpj')
-  if (/[A-Z]{2}\d\d/.test(text) && hasIban(text)) kinds.add('iban')
+  if (/[A-Z]{2}\d\d/i.test(text) && hasIban(text, field)) kinds.add('iban')
   if (/\d(?:\D{0,3}\d){9}/.test(text)) {
     if (hasCard(text, field)) kinds.add('card')
     if (hasCpf(text, field)) kinds.add('cpf')
@@ -20,9 +20,9 @@ export function findKinds(text: string, field = ''): Set<Kind> {
   return kinds
 }
 
-const LOCAL_PART = /[\w.+-]/
-const DOMAIN_PART = /[a-z\d.-]/i
-const DOMAIN = /^(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)+[a-z]{2,24}$/i
+const LOCAL_PART = /[\p{L}\p{N}_.+-]/u
+const DOMAIN_PART = /[\p{L}\p{N}.-]/u
+const DOMAIN = /^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,24}$/u
 /** Endings of file names, as in `logo@2x.png`, and not of domains. */
 const FILE = /\.(?:png|jpe?g|gif|svg|webp|avif|ico|css|scss|m?js|cjs|jsx|tsx?|json|map|html?|tgz)$/i
 /** What comes before the `@` is then a password or a key, as in `postgres://user:pass@host`. */
@@ -44,8 +44,8 @@ function hasEmail(text: string): boolean {
   return false
 }
 
-const CARD = /(?<![\w.+-])\d(?:[ -]?\d){13,15}(?![\w-]|\.\d)/g
-const CARD_GROUPS = /^(?:\d{4}([ -])\d{4}\1\d{4}\1\d{4}|\d{4}([ -])\d{6}\2\d{4,5})$/
+const CARD = /(?<![\w.+-])\d(?:[ .-]?\d){13,15}(?![\w-]|\.\d)/g
+const CARD_GROUPS = /^(?:\d{4}([ .-])\d{4}\1\d{4}\1\d{4}|\d{4}([ .-])\d{6}\2\d{4,5})$/
 /** Visa, Mastercard, American Express, Diners, Discover, JCB, Elo and Hipercard. */
 const CARD_BRAND =
   /^(?:4\d{15}|(?:5[1-5]|2[2-7])\d{14}|3[47]\d{13}|3(?:0[0-5]|[68]\d)\d{11}|(?:6011|64[4-9]\d|65\d\d)\d{12}|35\d{14}|(?:5067|5090|6277|6362|6363)\d{12}|606282\d{10})$/
@@ -72,11 +72,10 @@ function passesLuhn(digits: string): boolean {
   return sum % 10 === 0
 }
 
-/** Without punctuation, one in a hundred numbers of this size passes the check digits. */
+/** Without the usual punctuation, one in a hundred numbers of this size passes the check digits. */
 const DOCUMENT_FIELD = /cpf|cnpj|document|tax|fiscal|identification|registration|national_?id/i
-const CPF = /(?<![\w.-])(?:\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11})(?![\w-]|\.\d)/g
-const CNPJ =
-  /(?<![\w./-])(?:[A-Z\d]{2}\.[A-Z\d]{3}\.[A-Z\d]{3}\/[A-Z\d]{4}-\d{2}|[A-Z\d]{12}\d{2})(?![\w-]|\.\d)/gi
+const CPF = /(?<![\w.-])\d{3}[. ]?\d{3}[. ]?\d{3}[- ]?\d{2}(?![\w-]|\.\d)/g
+const CNPJ = /(?<![\w./-])[A-Z\d]{2}\.?[A-Z\d]{3}\.?[A-Z\d]{3}\/?[A-Z\d]{4}-?\d{2}(?![\w-]|\.\d)/gi
 
 /** Whether the name of the field, or the words just before, say that this is a document. */
 const isCalled = (text: string, index: number, field: string) =>
@@ -88,7 +87,7 @@ function hasCpf(text: string, field: string): boolean {
     const digits = found.replace(/\D/g, '')
     if (/^(\d)\1*$/.test(digits)) continue
     if (checkDigits(digits.slice(0, 9), 11) !== digits.slice(9)) continue
-    if (found !== digits || isCalled(text, index, field)) return true
+    if (/^\d{3}\.\d{3}\.\d{3}-/.test(found) || isCalled(text, index, field)) return true
   }
   return false
 }
@@ -99,7 +98,7 @@ function hasCnpj(text: string, field: string): boolean {
     if (/^(.)\1*$/.test(plain)) continue
     if (checkDigits(plain.slice(0, 12), 9) !== plain.slice(12)) continue
     // Nearly every company is registered with the branch 0001.
-    if (found.length > 14 || plain.slice(8, 12) === '0001' || isCalled(text, index, field)) {
+    if (found.includes('/') || plain.slice(8, 12) === '0001' || isCalled(text, index, field)) {
       return true
     }
   }
@@ -130,7 +129,7 @@ function hasPhone(text: string, field: string): boolean {
   return (text.match(PHONE) ?? []).some(fits)
 }
 
-const IBAN = /(?<!\w)[A-Z]{2}\d{2}(?: ?[A-Z\d]{4}){2,7}(?: ?[A-Z\d]{1,3})?(?!\w)/g
+const IBAN = /(?<!\w)[A-Z]{2}\d{2}(?: ?[A-Z\d]{4}){2,7}(?: ?[A-Z\d]{1,3})?(?!\w)/gi
 const IBAN_LENGTH: Record<string, number> = {
   ...{ AD: 24, AE: 23, AT: 20, BE: 16, BG: 22, BR: 29, CH: 21, CY: 28, CZ: 24, DE: 22, DK: 18 },
   ...{ EE: 20, ES: 24, FI: 18, FR: 27, GB: 22, GR: 27, HR: 21, HU: 28, IE: 22, IL: 23, IS: 26 },
@@ -138,9 +137,12 @@ const IBAN_LENGTH: Record<string, number> = {
   ...{ RO: 24, SA: 24, SE: 24, SI: 19, SK: 24, SM: 27, TR: 26, UA: 29 },
 }
 
-function hasIban(text: string): boolean {
-  return (text.match(IBAN) ?? []).some((found) => {
-    const iban = found.replaceAll(' ', '')
+function hasIban(text: string, field: string): boolean {
+  return [...text.matchAll(IBAN)].some(({ 0: found, index }) => {
+    const iban = found.replaceAll(' ', '').toUpperCase()
+    // Ids are often in lower case, so there the name has to say it.
+    const isCalledIban = /iban/i.test(field + text.slice(Math.max(0, index - 20), index))
+    if (/[a-z]/.test(found) && !isCalledIban) return false
     if (iban.length !== IBAN_LENGTH[iban.slice(0, 2)]) return false
     let rest = 0
     for (const character of iban.slice(4) + iban.slice(0, 4)) {

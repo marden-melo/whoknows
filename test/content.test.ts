@@ -47,6 +47,11 @@ suite('where it was', () => {
     assert.deepEqual(body(text, { type }), ['card body card.number', 'email body items[].note'])
   })
 
+  test('HTML with entities', () => {
+    assert.deepEqual(body('<b>maria&#64;example.com</b>'), ['email body'])
+    assert.deepEqual(body('<b>maria&#x40;example.com &#99999999;</b>'), ['email body'])
+  })
+
   test('plain text and other text types', () => {
     assert.deepEqual(body(`<user mail="${EMAIL}"/>`, { type: 'application/xml' }), ['email body'])
     const latin = Buffer.from(`José ${EMAIL}`, 'latin1')
@@ -100,6 +105,19 @@ suite('compressed', () => {
       assert.deepEqual(body(bytes, { encoding }), ['email body email']),
     )
   }
+
+  test('inside base64, whatever the size', () => {
+    const data = zlib.gzipSync(EMAIL).toString('base64')
+    assert.deepEqual(body(JSON.stringify({ data })), ['email body data base64'])
+  })
+
+  test('uploads to S3 in pieces', () => {
+    const pieces = `10;chunk-signature=ab\r\n{"email":"maria@\r\nd\r\nexample.com"}\r\n0\r\nx-amz:1\r\n\r\n`
+    assert.deepEqual(body(pieces, { encoding: 'aws-chunked' }), ['email body email'])
+    assert.deepEqual(body('nonsense', { encoding: 'aws-chunked' }), [
+      '? compressed content that could not be read',
+    ])
+  })
 
   test('what cannot be decompressed is not called clean', () => {
     assert.deepEqual(body('nonsense', { encoding: 'gzip' }), [

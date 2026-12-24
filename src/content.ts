@@ -255,6 +255,16 @@ export class Scanner {
       )
       this.#text(decoded, field, part, out, as, depth + 1)
     }
+    if (/&#x?[\da-f]+;/i.test(text)) {
+      const decoded = text.replace(
+        /&#(x?)([\da-f]{1,6});/gi,
+        (entity, hex: string, code: string) => {
+          const point = parseInt(code, hex ? 16 : 10)
+          return point <= 0x10ffff ? String.fromCodePoint(point) : entity
+        },
+      )
+      if (decoded !== text) this.#text(decoded, field, part, out, as, depth + 1)
+    }
     // JSON that did not parse, usually because it was cut.
     if (/\\u[\da-f]{4}/i.test(text)) {
       const decoded = text.replace(/\\u([\da-f]{4})/gi, (_, code: string) =>
@@ -283,8 +293,8 @@ export class Scanner {
       const text = readText(Buffer.from(token, 'base64'), '', true)
       if (text !== undefined) return this.#text(text, field, part, out, 'base64', depth + 1)
     }
-    if (type === undefined && token.length < FILE_IN_BASE64) return
     const decode = findCompression(start)
+    if (!decode && type === undefined && token.length < FILE_IN_BASE64) return
     if (!decode) return out.unread(`${tidy(type ?? '') || 'binary'} content in base64`)
     const bytes = decompress(decode, Buffer.from(token, 'base64'), out)
     const text = bytes && readText(bytes, '')
@@ -353,6 +363,20 @@ const DECODERS: Record<string, Decoder> = {
       : zlib.inflateRawSync(bytes, options),
   br: zlib.brotliDecompressSync,
   zstd: zlib.zstdDecompressSync,
+  'aws-chunked': readAwsChunks,
+}
+
+/** Uploads to S3 in pieces: a line with the size in hex and a signature, and then the data. */
+function readAwsChunks(bytes: Buffer): Buffer {
+  const pieces: Buffer[] = []
+  for (let position = 0; ;) {
+    const end = bytes.indexOf('\r\n', position)
+    const size = parseInt(bytes.toString('latin1', position, end === -1 ? position : end), 16)
+    if (!(size >= 0)) throw new Error('This is not in the expected format.')
+    if (size === 0) return Buffer.concat(pieces)
+    pieces.push(bytes.subarray(end + 2, end + 2 + size))
+    position = end + 2 + size + 2
+  }
 }
 
 function findCompression(bytes: Buffer): Decoder | undefined {

@@ -323,7 +323,9 @@ function watchSessions(prototype: ClientHttp2Session, context: Context): void {
       const sending: Sending = { request: undefined, early: [], isOver: stream.writableEnded }
       requests.set(stream, sending)
       const begin = () => {
-        const target = parseAuthority(find(':authority') ?? find('host') ?? '', 443)
+        // Node.js fills in what the app left out.
+        const authority = stream.sentHeaders?.[':authority'] ?? find(':authority') ?? find('host')
+        const target = parseAuthority(String(authority ?? ''), 443)
         const to = context.destination(target ?? readSessionTarget(this))
         sending.request = new Request(context, to, find(':path') ?? '/', headers)
         for (const chunk of sending.early.splice(0)) sending.request.write(chunk)
