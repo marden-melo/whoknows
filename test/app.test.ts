@@ -88,6 +88,27 @@ suite('the app does not change', { concurrency: 4 }, () => {
     })
   }
 
+  test('what was sent is read at once, even if nothing else happens in the app', async () => {
+    const port = await serveNothing()
+    const request = `POST / HTTP/1.1\\r\\nHost: localhost:${port}\\r\\nContent-Length: 17\\r\\n\\r\\nmaria@example.com`
+    const idle = `require('net').createServer().listen(0)
+      const socket = require('net').connect(${port}, 'localhost')
+      setTimeout(() => socket.write('${request}'), 500)`
+    const { report } = await watch(`
+      import { spawn } from 'node:child_process'
+      import { readdirSync, readFileSync } from 'node:fs'
+      const child = spawn(process.execPath, ['--eval', ${JSON.stringify(idle)}])
+      const folder = process.env.WHOKNOWS_DIR
+      const until = async (word, seconds) => {
+        const has = () => readdirSync(folder).some((name) => readFileSync(folder + '/' + name, 'utf8').includes(word))
+        for (let round = 0; round < seconds * 20 && !has(); round++) await new Promise((done) => setTimeout(done, 50))
+      }
+      await until('"open"', 60)
+      await until('"found"', 4)
+      child.kill('SIGKILL')`)
+    assert.deepEqual(factsOf(report, port)[0], 'email body')
+  })
+
   test('its errors', async () => {
     const { port } = await serveRaw('nonsense\r\n\r\n')
     const { alone } = await compare(`${IMPORTS}

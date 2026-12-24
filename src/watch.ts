@@ -61,13 +61,13 @@ function createQueue() {
   let isScheduled = false
   const schedule = () => {
     isScheduled = true
-    // It must not keep the process alive.
+    // Not with unref(): in an idle server, it would then wait for the next request.
     setImmediate(() => {
       isScheduled = false
       const action = waiting.shift()
       if (waiting.length) schedule()
       if (action) quietly(action)
-    }).unref()
+    })
   }
   return {
     add: (action: () => void) => {
