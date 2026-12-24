@@ -42,6 +42,9 @@ suite('left alone', () => {
   const cases: [name: string, text: string, field?: string][] = [
     ['package version', 'react@19.3.1 @types/node@22.20.8 next@16.5.3_react-dom@19.3.1'],
     ['file name', 'logo@2x.png'],
+    ['name inside a network', 'root@ip-10-0-0-1.ec2.internal'],
+    ['id of a message', '<3f1c2b9a-1111-4222-8333-444455556666@example.com>'],
+    ['path on another computer', 'deploy@git.example.com:team/project.git'],
     ['git address', 'git@github.com:someone/project.git'],
     ['password in an address', 'postgres://app:secret@db.example.com/shop'],
     ['Sentry DSN', 'https://0123456789abcdef0123456789abcdef@o1.ingest.sentry.io/1'],
@@ -58,6 +61,8 @@ suite('left alone', () => {
     ['eleven digits that only look like a CPF', '52998224725', 'order'],
     ['part of the punctuation without a name', '529982247-25'],
     ['CNPJ with a wrong digit', '11.222.333/0001-82'],
+    ['sum with a sign', '+1000000000000'],
+    ['card number in the number of an order', '4242424242424242', 'orderNumber'],
     ['time zone', '2026-12-23T10:00:00+0300'],
     ['IBAN with a wrong digit', 'DE88370400440532013000'],
     ['IBAN in lower case without a name', 'de89370400440532013000'],

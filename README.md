@@ -47,7 +47,7 @@ Whether each line is fine is up to you. Whoknows reports facts. It does not say 
 
 It looks in the address, the headers and the body, and inside JSON, forms, uploads, compressed content, percent-encoding and base64.
 
-A CPF or a CNPJ without its usual punctuation only counts if the name of the field or the text before it says what it is, or if the CNPJ is the usual `0001` branch. One in a hundred numbers of that size passes the check digits by chance. For the same reason, a card number without spaces in a field such as `order_id` is left out.
+A CPF or a CNPJ without its usual punctuation only counts if the name of the field or the text before it says what it is, or if the CNPJ is the usual `0001` branch. One in a hundred numbers of that size passes the check digits by chance. For the same reason, a card number without spaces in a field such as `order_id` is left out. In other places, about two in a hundred random numbers with 16 digits still look like a card.
 
 Names, street addresses and dates of birth look like any other text, so it can't find them alone. Give it the value that you will use in the test:
 

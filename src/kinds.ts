@@ -23,8 +23,13 @@ export function findKinds(text: string, field = ''): Set<Kind> {
 const LOCAL_PART = /[\p{L}\p{N}_.+-]/u
 const DOMAIN_PART = /[\p{L}\p{N}.-]/u
 const DOMAIN = /^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,24}$/u
-/** Endings of file names, as in `logo@2x.png`, and not of domains. */
-const FILE = /\.(?:png|jpe?g|gif|svg|webp|avif|ico|css|scss|m?js|cjs|jsx|tsx?|json|map|html?|tgz)$/i
+/** Endings of file names, as in `logo@2x.png`, and of names inside a network, not of addresses. */
+const NOT_A_DOMAIN =
+  /\.(?:png|jpe?g|gif|svg|webp|avif|ico|css|scss|m?js|cjs|jsx|tsx?|vue|svelte|json|map|html?|tgz|internal|service)$/i
+/** As in `Message-ID: <uuid@example.com>`. */
+const GENERATED = /^(?:[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}|[\da-f]{24,})$/i
+/** As in `git@github.com:someone/project.git`. */
+const REMOTE_PATH = /^:[\w.-]+\//
 /** What comes before the `@` is then a password or a key, as in `postgres://user:pass@host`. */
 const URL_LOGIN = /:\/\/[^\s/"'<>]*$/
 
@@ -36,8 +41,9 @@ function hasEmail(text: string): boolean {
     let end = at + 1
     while (end < text.length && end - at < 254 && DOMAIN_PART.test(text[end]!)) end++
     const domain = text.slice(at + 1, end).replace(/[.-]+$/, '')
-    if (!DOMAIN.test(domain) || FILE.test(domain)) continue
-    if (text.slice(start, at) === 'git' && text[end] === ':') continue
+    if (!DOMAIN.test(domain) || NOT_A_DOMAIN.test(domain)) continue
+    if (GENERATED.test(text.slice(start, at)) || REMOTE_PATH.test(text.slice(end, end + 99)))
+      continue
     if (URL_LOGIN.test(text.slice(Math.max(0, start - 200), start))) continue
     return true
   }
@@ -48,10 +54,10 @@ const CARD = /(?<![\w.+-])\d(?:[ .-]?\d){13,15}(?![\w-]|\.\d)/g
 const CARD_GROUPS = /^(?:\d{4}([ .-])\d{4}\1\d{4}\1\d{4}|\d{4}([ .-])\d{6}\2\d{4,5})$/
 /** Visa, Mastercard, American Express, Diners, Discover, JCB, Elo and Hipercard. */
 const CARD_BRAND =
-  /^(?:4\d{15}|(?:5[1-5]|2[2-7])\d{14}|3[47]\d{13}|3(?:0[0-5]|[68]\d)\d{11}|(?:6011|64[4-9]\d|65\d\d)\d{12}|35\d{14}|(?:5067|5090|6277|6362|6363)\d{12}|606282\d{10})$/
+  /^(?:4\d{15}|5[1-5]\d{14}|2(?:22[1-9]|2[3-9]\d|[3-6]\d\d|7[01]\d|720)\d{12}|3[47]\d{13}|3(?:0[0-5]|[68]\d)\d{11}|(?:6011|64[4-9]\d|65\d\d)\d{12}|35(?:2[89]|[3-8]\d)\d{12}|(?:5067|5090|6277|6362|6363)\d{12}|606282\d{10})$/
 /** Long numbers in such fields identify a record. One in ten passes the check digit. */
 const ID_FIELD =
-  /(?:^|[._[\]-])(?:u?u?ids?|ts|time|timestamp|nonce|seq|trace|span|pixel)(?:\[\])*$|(?:Id|ID|Ids|IDs|At)(?:\[\])*$/
+  /(?:^|[._[\]-])(?:u?u?ids?|ts|time|timestamp|nonce|seq|trace|span|pixel|barcode|gtin|imei|(?:order|tracking|invoice)_?number)(?:\[\])*$|(?:Id|ID|Ids|IDs|At|(?:order|tracking|invoice)Number)(?:\[\])*$/
 
 function hasCard(text: string, field: string): boolean {
   for (const [found] of text.matchAll(CARD)) {
@@ -125,8 +131,10 @@ const PHONE_FIELD = /(?:phone|mobile|celular|telefone|whatsapp|msisdn)(?:_?numbe
 
 function hasPhone(text: string, field: string): boolean {
   const fits = (found: string) => /^\d{10,15}$/.test(found.replace(/\D/g, ''))
+  // Numbers of the country code 1 always have 11 digits. Others, as in `+1000000000000`, are sums.
+  const isComplete = (found: string) => found[1] !== '1' || found.replace(/\D/g, '').length === 11
   if (PHONE_FIELD.test(field) && /^[\d\s().+-]{10,25}$/.test(text) && fits(text)) return true
-  return (text.match(PHONE) ?? []).some(fits)
+  return (text.match(PHONE) ?? []).some((found) => fits(found) && isComplete(found))
 }
 
 const IBAN = /(?<!\w)[A-Z]{2}\d{2}(?: ?[A-Z\d]{4}){2,7}(?: ?[A-Z\d]{1,3})?(?!\w)/gi

@@ -47,7 +47,7 @@ Decidir se cada linha está certa é com você. O whoknows mostra fatos. Ele nã
 
 Ele procura no endereço, nos cabeçalhos e no corpo, e dentro de JSON, formulários, uploads, conteúdo comprimido, percent-encoding e base64.
 
-Um CPF ou CNPJ sem a pontuação de sempre só conta se o nome do campo ou o texto logo antes disser o que ele é, ou se o CNPJ for da filial `0001`, a mais comum. Um em cada cem números desse tamanho passa nos dígitos verificadores por acaso. Pelo mesmo motivo, um número de cartão sem espaços em um campo como `order_id` fica de fora.
+Um CPF ou CNPJ sem a pontuação de sempre só conta se o nome do campo ou o texto logo antes disser o que ele é, ou se o CNPJ for da filial `0001`, a mais comum. Um em cada cem números desse tamanho passa nos dígitos verificadores por acaso. Pelo mesmo motivo, um número de cartão sem espaços em um campo como `order_id` fica de fora. Em outros lugares, cerca de dois em cada cem números aleatórios de 16 dígitos ainda parecem um cartão.
 
 Nomes, endereços e datas de nascimento parecem um texto qualquer, então ele não os encontra sozinho. Informe o valor que você vai usar no teste:
 
