@@ -1,8 +1,10 @@
+import childProcess, { ChildProcess } from 'node:child_process'
 import dgram from 'node:dgram'
 import http2, { type ClientHttp2Session, type ClientHttp2Stream } from 'node:http2'
 import { syncBuiltinESMExports } from 'node:module'
 import net, { type Socket } from 'node:net'
 import tls, { type TLSSocket } from 'node:tls'
+import { threadId, type Worker } from 'node:worker_threads'
 import { Scanner, type Finding } from './content.ts'
 import { createLog, FOLDER_VARIABLE, readSettings, type Entry } from './log.ts'
 import { createTracker } from './track.ts'
@@ -34,12 +36,13 @@ export function start(): void {
     destination: createDestinations(log),
     later: queue.add,
   }
-  log({ type: 'start', pid: process.pid })
+  log({ type: 'start', pid: process.pid, thread: threadId })
   let endSockets: () => void
   try {
     endSockets = watchSockets(context)
     watchHttp2(context)
     watchDatagrams(context)
+    watchProcesses(log)
     syncBuiltinESMExports()
   } catch (error) {
     log({ type: 'failed', reason: (error as Error).message })
@@ -419,6 +422,52 @@ function readDatagramTarget(socket: dgram.Socket, args: unknown[]): Target {
   const address = args.slice(1).find((item) => typeof item === 'string')
   const port = args.slice(1).findLast((item) => typeof item === 'number')
   return { host: address ?? 'localhost', port: port ?? null }
+}
+
+/**
+ * A process or a thread gets the preload from its environment. When the app gives it another one,
+ * nobody watches it, and the report has to say so.
+ */
+function watchProcesses(log: (entry: Entry) => void): void {
+  process.on('worker', (worker: Worker) =>
+    quietly(() => log({ type: 'worker', pid: process.pid, thread: worker.threadId })),
+  )
+  const check = (program: unknown, env: string[]) => {
+    const isNode =
+      program === process.execPath || /(?:^|[\\/])node(?:\.exe)?$/i.test(String(program))
+    const isWatched =
+      env.some((item) => item.startsWith(`${FOLDER_VARIABLE}=`)) &&
+      env.some((item) => /^NODE_OPTIONS=.*preload\.c[jt]s/i.test(item))
+    if (isNode && !isWatched) log({ type: 'escaped' })
+  }
+
+  const prototype = ChildProcess.prototype as unknown as {
+    spawn: (options: { file?: unknown; envPairs?: string[] }) => unknown
+  }
+  const { spawn } = prototype
+  prototype.spawn = like(spawn, function (this: unknown, ...args) {
+    quietly(() => {
+      const { file, envPairs } = args[0]
+      if (envPairs) check(file, envPairs)
+    })
+    return Reflect.apply(spawn, this, args)
+  })
+
+  for (const name of ['spawnSync', 'execFileSync', 'execSync'] as const) {
+    const original = childProcess[name] as (...args: unknown[]) => unknown
+    const wrapper = like(original, function (this: unknown, ...args: unknown[]) {
+      quietly(() => {
+        const isOptions = (item: unknown) => typeof item === 'object' && !Array.isArray(item)
+        const { env } = (args.slice(1).find(isOptions) ?? {}) as { env?: NodeJS.ProcessEnv }
+        const pairs = Object.entries(env ?? process.env).map(([key, value]) => `${key}=${value}`)
+        // A command for the shell starts with the name of the program.
+        const program = name === 'execSync' ? String(args[0]).trim().split(' ')[0] : args[0]
+        check(program, pairs)
+      })
+      return Reflect.apply(original, this, args)
+    })
+    Object.assign(childProcess, { [name]: wrapper })
+  }
 }
 
 /** Gives a wrapper the name and length of the function it stands for. */

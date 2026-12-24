@@ -116,7 +116,7 @@ It is a tool for development and tests, not for production. Reading takes a frac
 - **HTTP/3.**
 - **What services do later**, or data that comes back in the answers.
 - **Databases.** The connection is listed as `not inspected`. It does not read the queries.
-- **A process that does not get `NODE_OPTIONS`**, for example one started with its own `env`. If an npm script replaces that variable, whoknows warns you.
+- **A process or worker thread that your app starts with an `env` of its own**, without `NODE_OPTIONS`, or an npm script that replaces that variable. The report has a `not inspected` line for them.
 - Text that is encrypted or hashed by your app, unless it is a hash of a tracked value.
 
 When you run it through `npm`, connections made by npm itself are in the report too. If a library looks up the address by itself and connects without TLS, the report can show the IP address in place of the name.

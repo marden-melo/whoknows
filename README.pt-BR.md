@@ -116,7 +116,7 @@ Ele é carregado em cada processo Node.js pela variável `NODE_OPTIONS` e copia 
 - **HTTP/3.**
 - **O que os serviços fazem depois**, ou os dados que voltam nas respostas.
 - **Bancos de dados.** A conexão aparece como `not inspected`. Ele não lê as consultas.
-- **Um processo que não recebe `NODE_OPTIONS`**, por exemplo um iniciado com `env` próprio. Se um script do npm substituir essa variável, o whoknows avisa.
+- **Um processo ou worker thread que o seu app inicia com `env` próprio**, sem `NODE_OPTIONS`, ou um script do npm que substitui essa variável. O relatório tem uma linha `not inspected` para eles.
 - Texto criptografado ou em hash pelo seu app, a não ser que seja o hash de um valor informado em `--track`.
 
 Quando você roda pelo `npm`, as conexões do próprio npm também aparecem. Se uma biblioteca descobre o endereço IP sozinha e se conecta sem TLS, o relatório pode mostrar o IP no lugar do nome.

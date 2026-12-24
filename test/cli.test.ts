@@ -5,7 +5,7 @@ import { suite, test } from 'node:test'
 import { accept, findUnexpected, parseAccepted } from '../src/accepted.ts'
 import type { HostReport } from '../src/report.ts'
 import { VERSION } from '../src/version.ts'
-import { app, folder, serveRaw, watch, whoknows } from './helpers.ts'
+import { app, factsOf, folder, serveRaw, watch, whoknows } from './helpers.ts'
 
 const node = (code: string) => ['--', process.execPath, ...app(code)]
 const send = (port: number, body: string) =>
@@ -31,7 +31,7 @@ suite('output', { concurrency: 4 }, () => {
   test('this same computer is left out, and that is said', async () => {
     const { port } = await serveRaw()
     const { stderr } = await whoknows(node(send(port, 'maria@example.com')))
-    assert.match(stderr, /Nothing was sent to another computer\./)
+    assert.match(stderr, /Nothing was sent to another computer while it ran\./)
     assert.match(stderr, new RegExp(`Left out, on this computer: localhost:${port}\\.`))
   })
 
@@ -164,6 +164,8 @@ suite('the command', { concurrency: 4 }, () => {
     assert.doesNotMatch(good.stderr, /replaces NODE_OPTIONS/)
     const bad = await whoknows(['--', 'npm', 'run', '--silent', 'bad'], { cwd })
     assert.match(bad.stderr, /the script "bad" replaces NODE_OPTIONS/)
+    // At the end too, where it can't be missed, and not as if everything was fine.
+    assert.match(bad.stderr, /^\(npm script bad\) {2}not inspected: it replaces NODE_OPTIONS$/m)
   })
 
   test('one that does not exist, or that is not Node.js', async () => {
@@ -190,6 +192,46 @@ suite('the command', { concurrency: 4 }, () => {
       /Could not watch the command\. This version of Node\.js has other internals/,
     )
     assert.doesNotMatch(stderr, /Nothing was sent/)
+  })
+
+  test('processes and threads that escape are not called clean', async () => {
+    const { report } = await watch(`
+      import { Worker } from 'node:worker_threads'
+      new Worker('', { eval: true, env: {} })`)
+    assert.deepEqual(factsOf(report, '(a worker thread)'), [
+      '? the app started it with an env that leaves out NODE_OPTIONS',
+    ])
+    const child = await Promise.all(
+      ['spawn', 'spawnSync'].map((name) =>
+        watch(`
+          import { ${name} } from 'node:child_process'
+          ${name}(process.execPath, ['--eval', ''], { env: { PATH: process.env.PATH } })`),
+      ),
+    )
+    for (const { report } of child) assert.equal(report.hosts[0]!.host, '(a child process)')
+    const normal = await watch(`
+      import { spawnSync } from 'node:child_process'
+      import { Worker } from 'node:worker_threads'
+      spawnSync(process.execPath, ['--eval', ''], { env: { ...process.env, A: '1' } })
+      new Worker('', { eval: true, execArgv: [] })`)
+    assert.deepEqual(normal.report.hosts, [])
+  })
+
+  test('mistakes say what to do next', async () => {
+    const messages: [args: string[], message: RegExp][] = [
+      [['dev'], /no command "dev"\. For a script of your package\.json: whoknows -- npm run dev/],
+      [['--track', '--', 'node'], /--track needs a value/],
+      [
+        ['--baseline', join(folder, 'x.json'), '--', 'node'],
+        /no such file\.\nTo make a new one: whoknows --save/,
+      ],
+      [['--save', join(folder, 'no', 'x.json'), '--', 'node'], /there is no folder/],
+    ]
+    for (const [args, message] of messages) {
+      const { code, stderr } = await whoknows(args)
+      assert.equal(code, 2)
+      assert.match(stderr, message)
+    }
   })
 
   test('the temporary folder is deleted', async () => {

@@ -19,6 +19,8 @@ const NEWS_MS = 300
 const LAST_WAIT_MS = 2000
 
 export interface RunOptions extends Settings {
+  /** A script that replaces NODE_OPTIONS, so what it starts can't be watched. */
+  unwatchedScript?: string | undefined
   /** What the command prints goes to stderr. */
   quietStdout: boolean
   /** Called with everything new while the command runs. */
@@ -35,7 +37,7 @@ export interface RunResult {
 /** Runs a command and watches every Node.js process it starts. */
 export async function run(
   command: readonly [string, ...string[]],
-  { tracked, quietStdout, onNews }: RunOptions,
+  { tracked, unwatchedScript, quietStdout, onNews }: RunOptions,
 ): Promise<RunResult> {
   // Only this user can open the folder.
   const folder = mkdtempSync(join(tmpdir(), 'whoknows-'))
@@ -44,6 +46,9 @@ export async function run(
     writeFileSync(join(folder, SETTINGS_FILE), JSON.stringify(settings), { mode: 0o600 })
     const reader = new LogReader(folder)
     const collector = new Collector()
+    if (unwatchedScript !== undefined) {
+      collector.addUnwatched(`(npm script ${unwatchedScript})`, 'it replaces NODE_OPTIONS')
+    }
     const update = () => {
       for (const [file, entry] of reader.read()) {
         const news = collector.add(file, entry)
@@ -126,12 +131,19 @@ async function start(program: string, args: string[], options: SpawnOptions) {
     // On Windows, commands such as npm are scripts that only the shell can run.
     // They are not found, or are refused as invalid when written as npm.cmd.
     const { code } = error as NodeJS.ErrnoException
-    if (code !== 'ENOENT' && !(windows && code === 'EINVAL')) throw error
-    if (windows && (await onWindowsPath(program))) {
+    if (windows && ['ENOENT', 'EINVAL'].includes(code!) && (await onWindowsPath(program))) {
       const line = [program, ...args].map((part) => `"${part.replaceAll('"', '""')}"`).join(' ')
       return spawned(spawn(line, { ...options, shell: true }))
     }
-    throw new Error(`There is no command "${program}".`, { cause: error })
+    if (code !== 'ENOENT') {
+      throw new Error(`Could not run ${program} (${code}). Is it a file for node?`, {
+        cause: error,
+      })
+    }
+    throw new Error(
+      `There is no command "${program}". For a script of your package.json: whoknows -- npm run ${program}`,
+      { cause: error },
+    )
   }
 }
 

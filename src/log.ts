@@ -9,7 +9,11 @@ import type { Tracked } from './track.ts'
  * so nothing is lost if it is killed. There are never values in it.
  */
 export type Entry =
-  | { type: 'start'; pid: number }
+  | { type: 'start'; pid: number; thread: number }
+  /** It started a worker thread, which should tell that it is being watched. */
+  | { type: 'worker'; pid: number; thread: number }
+  /** It started a Node.js process that can't be watched. */
+  | { type: 'escaped' }
   | { type: 'host'; id: number; name: string; local: boolean }
   /** Something started to be sent. */
   | { type: 'open'; id: number }

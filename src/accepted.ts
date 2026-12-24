@@ -57,6 +57,6 @@ export function parseAccepted(text: string): Accepted {
     typeof accepted === 'object' &&
     accepted !== null &&
     Object.values(accepted).every(isList)
-  if (!isValid) throw new Error('This is not a whoknows file.')
+  if (!isValid) throw new Error('it is not a file of accepted data.')
   return { format, accepted }
 }

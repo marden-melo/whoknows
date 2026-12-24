@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { parseArgs } from 'node:util'
 import { accept, findUnexpected, parseAccepted, type Accepted } from './accepted.ts'
 import { formatNews, formatReport, formatUnexpected } from './format.ts'
@@ -61,6 +62,9 @@ async function main(args: string[]): Promise<number> {
   // Read before running, so that a wrong path does not waste a run.
   const baseline = baselineFile === undefined ? undefined : readAccepted(baselineFile)
   const before = saveFile && existsSync(saveFile) ? readAccepted(saveFile) : undefined
+  if (saveFile && !existsSync(dirname(saveFile))) {
+    throw new Error(`Could not save ${saveFile}: there is no folder ${dirname(saveFile)}.`)
+  }
   const script = findScriptThatReplacesOptions([program, ...rest], process.cwd())
   if (script !== undefined) {
     console.error(
@@ -69,9 +73,14 @@ async function main(args: string[]): Promise<number> {
     )
   }
 
+  // Whoever starts a server has to know that the report is not lost.
+  if (process.stderr.isTTY && !json) {
+    console.error('whoknows: use the app. The report comes out when it ends, also with Ctrl+C.\n')
+  }
   const color = Boolean(process.stderr.isTTY) && !process.env['NO_COLOR']
   const { code, report } = await run([program, ...rest], {
     tracked,
+    unwatchedScript: script,
     quietStdout: json,
     onNews: options.live
       ? (news) => {
@@ -114,7 +123,11 @@ function readOptions(args: string[]) {
   try {
     return parseArgs({ args, options: OPTIONS }).values
   } catch (error) {
-    throw new UsageError((error as Error).message)
+    const { code, message } = error as NodeJS.ErrnoException
+    const option = /'(--\w+)/.exec(message)?.[1]
+    const needsValue =
+      code === 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE' && WITH_VALUE.includes(option!)
+    throw new UsageError(needsValue ? `${option} needs a value.` : message, { cause: error })
   }
 }
 
@@ -122,7 +135,12 @@ function readAccepted(file: string): Accepted {
   try {
     return parseAccepted(readFileSync(file, 'utf8'))
   } catch (error) {
-    throw new Error(`Could not read ${file}: ${(error as Error).message}`, { cause: error })
+    const { code, message } = error as NodeJS.ErrnoException
+    const reason = code === 'ENOENT' ? 'there is no such file.' : message
+    throw new Error(
+      `Could not read ${file}: ${reason}\nTo make a new one: whoknows --save <file> -- <command>`,
+      { cause: error },
+    )
   }
 }
 

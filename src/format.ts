@@ -37,7 +37,7 @@ export function formatReport(report: Report, { color = false, local = false } = 
     )
   }
   if (shown.length) lines.push('', summarize(shown))
-  else lines.push('Nothing was sent to another computer.')
+  else lines.push('Nothing was sent to another computer while it ran.')
   if (hidden.length) {
     const names = hidden.map(({ host }) => host)
     const some = names.slice(0, MAX_PLACES).join(', ') + more(names.length - MAX_PLACES)
@@ -48,9 +48,11 @@ export function formatReport(report: Report, { color = false, local = false } = 
 
 function summarize(hosts: HostReport[]): string {
   const count = (test: (host: HostReport) => boolean) => hosts.filter(test).length
+  // What ran without being watched has a line, but it is not a host.
+  const reached = count(({ sent }) => sent > 0)
   const withData = count(({ found }) => found.length > 0)
   const unread = count(({ notInspected }) => notInspected.length > 0)
-  const summary = `${withData} of ${hosts.length} host${hosts.length === 1 ? '' : 's'} got data that whoknows recognizes.`
+  const summary = `${withData} of ${reached} host${reached === 1 ? '' : 's'} got data that whoknows recognizes.`
   return unread ? `${summary} ${unread} could not be fully inspected.` : summary
 }
 
