@@ -176,6 +176,22 @@ suite('the command', { concurrency: 4 }, () => {
     assert.match(other.stderr, /did not start any Node\.js process/)
   })
 
+  test('a Node.js that can no longer be watched is not called clean', async () => {
+    const change = join(folder, 'change.cjs')
+    // Only in the app, because the command line needs it to write to a pipe.
+    const damage = "delete require('node:net').Socket.prototype._writeGeneric"
+    writeFileSync(change, `if (process.env.WHOKNOWS_DIR) ${damage}`)
+    // Quoted the way NODE_OPTIONS needs, because of the backslashes on Windows.
+    const env = { NODE_OPTIONS: `--require ${JSON.stringify(change)}` }
+    const { code, stderr } = await whoknows(node(''), { env })
+    assert.equal(code, 2)
+    assert.match(
+      stderr,
+      /Could not watch the command\. This version of Node\.js has other internals/,
+    )
+    assert.doesNotMatch(stderr, /Nothing was sent/)
+  })
+
   test('the temporary folder is deleted', async () => {
     const { stdout } = await whoknows(node('console.log(process.env.WHOKNOWS_DIR)'))
     assert.equal(existsSync(stdout.trim()), false)
