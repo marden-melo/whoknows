@@ -1,0 +1,98 @@
+import { styleText } from 'node:util'
+import { NOT_INSPECTED, type Unexpected } from './accepted.ts'
+import type { Finding, Part } from './content.ts'
+import type { HostReport, News, Report } from './report.ts'
+
+type Paint = (style: Parameters<typeof styleText>[0], text: string) => string
+
+const createPaint = (color: boolean): Paint =>
+  color ? (style, text) => styleText(style, text, { validateStream: false }) : (_, text) => text
+
+/** How many places are shown for each kind of data. The rest is counted. */
+const MAX_PLACES = 3
+
+const PART: Record<Part, string> = {
+  url: 'URL',
+  header: 'header',
+  body: 'body',
+  message: 'WebSocket message',
+  envelope: 'SMTP envelope',
+}
+
+/** The report as text, with one line per host and one more for what was not read there. */
+export function formatReport(report: Report, { color = false, local = false } = {}): string {
+  const paint = createPaint(color)
+  const shown = report.hosts.filter((host) => local || !host.local)
+  const hidden = report.hosts.filter((host) => !shown.includes(host))
+  const lines = [paint('bold', 'whoknows'), '']
+  const width = Math.max(...shown.map(({ host }) => host.length), 0)
+  for (const item of shown) {
+    const facts: string[] = describeFindings(item.found, paint)
+    if (item.notInspected.length) {
+      facts.push(`${paint('yellow', 'not inspected:')} ${item.notInspected.join(', ')}`)
+    }
+    if (!facts.length) facts.push(paint('dim', 'nothing found'))
+    facts.forEach((fact, index) =>
+      lines.push(`${(index ? '' : item.host).padEnd(width)}  ${fact}`.trimEnd()),
+    )
+  }
+  if (shown.length) lines.push('', summarize(shown))
+  else lines.push('Nothing was sent to another computer.')
+  if (hidden.length) {
+    const names = hidden.map(({ host }) => host)
+    const some = names.slice(0, MAX_PLACES).join(', ') + more(names.length - MAX_PLACES)
+    lines.push(`Left out, on this computer: ${some}. Use --local to see.`)
+  }
+  return lines.join('\n')
+}
+
+function summarize(hosts: HostReport[]): string {
+  const count = (test: (host: HostReport) => boolean) => hosts.filter(test).length
+  const withData = count(({ found }) => found.length > 0)
+  const unread = count(({ notInspected }) => notInspected.length > 0)
+  const summary = `${withData} of ${hosts.length} host${hosts.length === 1 ? '' : 's'} got data that whoknows recognizes.`
+  return unread ? `${summary} ${unread} could not be fully inspected.` : summary
+}
+
+/** Kinds that were in the same places share a line. */
+function describeFindings(found: Finding[], paint: Paint): string[] {
+  const places = new Map<string, string[]>()
+  for (const finding of found) {
+    places.set(finding.kind, [...(places.get(finding.kind) ?? []), describePlace(finding)])
+  }
+  const kinds = new Map<string, string[]>()
+  for (const [kind, list] of places) {
+    const text = list.slice(0, MAX_PLACES).join(', ') + more(list.length - MAX_PLACES)
+    kinds.set(text, [...(kinds.get(text) ?? []), kind])
+  }
+  const parts = [...kinds].map(([text, names]) => `${paint('cyan', names.join(', '))} in ${text}`)
+  return parts.length ? [parts.join('; ')] : []
+}
+
+const more = (count: number) => (count > 0 ? ` and ${count} more` : '')
+
+function describePlace({ part, field, as }: Finding): string {
+  const place = field === null ? PART[part] : `${PART[part]} ${field}`
+  return as === null ? place : `${place} (${as})`
+}
+
+/** One line for something that has just been seen. */
+export function formatNews({ host, finding, reason }: News, { color = false } = {}): string {
+  const paint = createPaint(color)
+  const fact = finding
+    ? `${paint('cyan', finding.kind)} in ${describePlace(finding)}`
+    : `${paint('yellow', 'not inspected:')} ${reason}`
+  return `${paint('bold', 'whoknows')}  ${host.host}  ${fact}`
+}
+
+/** What is not in the file of accepted things, as text. */
+export function formatUnexpected(unexpected: Unexpected[], file: string): string {
+  if (!unexpected.length) return `Everything here was already accepted in ${file}.`
+  const hosts = new Map<string, string[]>()
+  for (const { host, kind } of unexpected) {
+    const name = kind === NOT_INSPECTED ? 'content that could not be inspected' : kind
+    hosts.set(host, [...(hosts.get(host) ?? []), name])
+  }
+  const lines = [...hosts].map(([host, kinds]) => `  ${host}  ${kinds.join(', ')}`)
+  return [`Not accepted in ${file}:`, ...lines].join('\n')
+}

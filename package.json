@@ -1,0 +1,61 @@
+{
+  "name": "whoknows",
+  "version": "0.1.0",
+  "description": "Run your Node.js app under it and see which personal data it sends to which outside service.",
+  "keywords": [
+    "privacy",
+    "pii",
+    "personal-data",
+    "data-leak",
+    "http",
+    "egress",
+    "cpf",
+    "cnpj",
+    "developer-tools",
+    "cli"
+  ],
+  "homepage": "https://github.com/marden-melo/whoknows#readme",
+  "bugs": "https://github.com/marden-melo/whoknows/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marden-melo/whoknows.git"
+  },
+  "license": "MIT",
+  "author": "Marden Melo (https://github.com/marden-melo)",
+  "funding": [
+    "https://github.com/sponsors/marden-melo",
+    "https://link.mercadopago.com.br/hangup"
+  ],
+  "type": "module",
+  "bin": {
+    "whoknows": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "node --test --test-timeout=60000 \"test/*.test.ts\"",
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run test",
+    "prepack": "pnpm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "axios": "^1.23.0",
+    "eslint": "^10.17.0",
+    "nodemailer": "^11.1.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "undici": "^8.14.1",
+    "ws": "^8.23.4"
+  }
+}

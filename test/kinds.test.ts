@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict'
+import { suite, test } from 'node:test'
+import { findKinds } from '../src/kinds.ts'
+
+const kinds = (text: string, field?: string) => [...findKinds(text, field)].sort().join(' ')
+
+/** Every number and address here was made up, or is published for tests. */
+suite('found', () => {
+  const cases: [name: string, kind: string, text: string, field?: string][] = [
+    ['e-mail', 'email', 'maria@example.com'],
+    ['e-mail in a sentence', 'email', 'Write to Maria <maria.silva+shop@mail.example.com.br>.'],
+    ['card', 'card', '4242424242424242'],
+    ['card with spaces', 'card', 'card 4242 4242 4242 4242, thanks'],
+    ['card with dashes', 'card', '5555-5555-5555-4444'],
+    ['American Express card', 'card', '3782 822463 10005'],
+    ['Elo card', 'card', '6362970000457013'],
+    ['CPF', 'cpf', 'CPF: 529.982.247-25'],
+    ['CPF without punctuation, in its field', 'cpf', '52998224725', 'customer.cpf'],
+    ['CPF without punctuation, after its name', 'cpf', 'my cpf is: 52998224725', 'note'],
+    ['CNPJ', 'cnpj', '11.222.333/0001-81'],
+    ['CNPJ without punctuation', 'cnpj', '11222333000181'],
+    ['CNPJ with letters', 'cnpj', '12.ABC.345/01DE-35'],
+    ['CNPJ with letters, in its field', 'cnpj', '12ABC34501DE35', 'tax_id'],
+    ['phone', 'phone', '+5511987654321'],
+    ['phone with punctuation', 'phone', 'call +55 (11) 98765-4321'],
+    ['phone in its field', 'phone', '11987654321', 'customer.phone_number'],
+    ['IBAN', 'iban', 'DE89 3704 0044 0532 0130 00'],
+    ['IBAN without spaces', 'iban', 'GB82WEST12345698765432'],
+    ['more than one', 'cpf email', 'maria@example.com 529.982.247-25'],
+  ]
+  for (const [name, kind, text, field] of cases) {
+    test(name, () => assert.equal(kinds(text, field), kind))
+  }
+})
+
+suite('left alone', () => {
+  const cases: [name: string, text: string, field?: string][] = [
+    ['package version', 'react@19.3.1 @types/node@22.20.8 next@16.5.3_react-dom@19.3.1'],
+    ['file name', 'logo@2x.png'],
+    ['git address', 'git@github.com:someone/project.git'],
+    ['password in an address', 'postgres://app:secret@db.example.com/shop'],
+    ['Sentry DSN', 'https://0123456789abcdef0123456789abcdef@o1.ingest.sentry.io/1'],
+    ['handle', 'thanks @maria, see https://social.example/@maria'],
+    ['card with a wrong digit', '4242424242424243'],
+    ['card number in an id', '4242424242424242', 'order.id'],
+    ['number of a brand that does not exist', '9999999999999995'],
+    ['time in milliseconds', '1766534400000'],
+    ['time in nanoseconds', '1766534400000000000'],
+    ['decimal number', '0.4242424242424242'],
+    ['UUID', '52998224-7250-4242-8242-424242424242'],
+    ['CPF with a wrong digit', '529.982.247-26'],
+    ['CPF with one repeated digit', '111.111.111-11'],
+    ['eleven digits that only look like a CPF', '52998224725', 'order'],
+    ['CNPJ with a wrong digit', '11.222.333/0001-82'],
+    ['time zone', '2026-12-23T10:00:00+0300'],
+    ['IBAN with a wrong digit', 'DE88370400440532013000'],
+    ['IP address', '203.0.113.195'],
+  ]
+  for (const [name, text, field] of cases) {
+    test(name, () => assert.equal(kinds(text, field), ''))
+  }
+})
+
+test('random identifiers rarely look like personal data', () => {
+  // The same numbers in every run.
+  let state = 42
+  const random = () => (state = (state * 48271) % 2147483647) / 2147483647
+  const digits = (length: number) =>
+    Array.from({ length }, () => Math.floor(random() * 10)).join('')
+  const hex = () =>
+    Array.from({ length: 32 }, () => Math.floor(random() * 16).toString(16)).join('')
+  let alarms = 0
+  for (let round = 0; round < 2000; round++) {
+    for (const text of [digits(11), digits(14), digits(18), digits(19), hex()]) {
+      if (findKinds(text, 'reference').size) alarms++
+    }
+  }
+  assert.ok(alarms <= 10, `${alarms} of 10000`)
+})
+
+test('a long text without anything takes no time', () => {
+  for (const piece of ['a', '@', 'a@', '1 ', '+1', 'A1', '://', '%40']) {
+    const start = performance.now()
+    findKinds(piece.repeat(500_000))
+    assert.ok(performance.now() - start < 5000, piece)
+  }
+})
