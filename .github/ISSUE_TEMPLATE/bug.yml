@@ -1,0 +1,27 @@
+name: Something is wrong
+description: Whoknows crashed, missed something, raised a false alarm or changed how your app behaves
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the command you ran and what it printed. Replace private host names, and never paste real personal data.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: If something was missed, say which library sent it and what the content looks like, with made-up data
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Whoknows, Node.js and your system
+      placeholder: whoknows 0.1.0, Node.js 24.21.0, macOS
+    validations:
+      required: true
