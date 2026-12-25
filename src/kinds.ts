@@ -127,13 +127,17 @@ function checkDigits(base: string, highestWeight: number): string {
 }
 
 const PHONE = /(?<![\w+])\+[1-9]\d{0,3}(?:[ .-]?\(?\d{1,5}\)?){1,6}(?!\w)/g
-const PHONE_FIELD = /(?:phone|mobile|celular|telefone|whatsapp|msisdn)(?:_?number|\[\])*$/i
+const PHONE_FIELD =
+  /(?:(?:phone|mobile|celular|fone|whatsapp|msisdn)|(?:^|[._[\]-])(?:tel|cell?))(?:_?number|\[\])*$/i
+/** As in `homeTel`. These are too short to be looked for inside a word, such as `hotel`. */
+const PHONE_FIELD_IN_CAMEL_CASE = /[a-z\d](?:Tel|Cell?)(?:_?[Nn]umber|\[\])*$/
 
 function hasPhone(text: string, field: string): boolean {
   const fits = (found: string) => /^\d{10,15}$/.test(found.replace(/\D/g, ''))
   // Numbers of the country code 1 always have 11 digits. Others, as in `+1000000000000`, are sums.
   const isComplete = (found: string) => found[1] !== '1' || found.replace(/\D/g, '').length === 11
-  if (PHONE_FIELD.test(field) && /^[\d\s().+-]{10,25}$/.test(text) && fits(text)) return true
+  const isPhoneField = PHONE_FIELD.test(field) || PHONE_FIELD_IN_CAMEL_CASE.test(field)
+  if (isPhoneField && /^[\d\s().+-]{10,25}$/.test(text) && fits(text)) return true
   return (text.match(PHONE) ?? []).some((found) => fits(found) && isComplete(found))
 }
 

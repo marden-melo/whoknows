@@ -30,6 +30,14 @@ suite('found', () => {
     ['phone', 'phone', '+5511987654321'],
     ['phone with punctuation', 'phone', 'call +55 (11) 98765-4321'],
     ['phone in its field', 'phone', '11987654321', 'customer.phone_number'],
+    ...['tel', 'customer.tel', 'homeTel', 'cell_number', 'contacts[].cel', 'fone'].map(
+      (field): [string, string, string, string] => [
+        `phone in ${field}`,
+        'phone',
+        '11987654321',
+        field,
+      ],
+    ),
     ['IBAN', 'iban', 'DE89 3704 0044 0532 0130 00'],
     ['IBAN without spaces', 'iban', 'GB82WEST12345698765432'],
     ['IBAN in lower case, in its field', 'iban', 'de89370400440532013000', 'iban'],
@@ -65,6 +73,11 @@ suite('left alone', () => {
     ['CNPJ with a wrong digit', '11.222.333/0001-82'],
     ['sum with a sign', '+1000000000000'],
     ['card number in the number of an order', '4242424242424242', 'orderNumber'],
+    ...['hotel', 'parcel', 'booking.hotel', 'excel'].map((field): [string, string, string] => [
+      `number in ${field}`,
+      '11987654321',
+      field,
+    ]),
     ['time zone', '2026-12-23T10:00:00+0300'],
     ['IBAN with a wrong digit', 'DE88370400440532013000'],
     ['IBAN in lower case without a name', 'de89370400440532013000'],
