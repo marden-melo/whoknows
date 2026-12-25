@@ -162,6 +162,14 @@ suite('multipart', () => {
     ])
   })
 
+  test('a form that was cut in the middle', () => {
+    const field = part('Content-Disposition: form-data; name="who"', EMAIL)
+    assert.deepEqual(body(field, { type }), ['email body who'])
+    assert.deepEqual(body(field.trimEnd(), { type }), ['email body who'])
+    // What comes after the end is not a part.
+    assert.deepEqual(body('--limit--\r\n', { type }), [])
+  })
+
   test('an e-mail message', () => {
     const mail = [
       `To: Maria <${EMAIL}>`,
