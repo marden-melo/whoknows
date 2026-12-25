@@ -77,6 +77,10 @@ export async function run(
       await sleep(50)
     }
     update()
+    if (collector.running.some(isAlive)) {
+      const reason = 'it did not end with the command, and what it sends from now on is not seen'
+      collector.addUnwatched('(a process that is still running)', reason)
+    }
     const { exitCode, signalCode } = ending
     const code = exitCode ?? 128 + (signalCode ? constants.signals[signalCode] : 0)
     if (collector.failure) throw new Error(`Could not watch the command. ${collector.failure}`)
