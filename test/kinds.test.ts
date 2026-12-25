@@ -9,6 +9,8 @@ suite('found', () => {
   const cases: [name: string, kind: string, text: string, field?: string][] = [
     ['e-mail', 'email', 'maria@example.com'],
     ['e-mail in a sentence', 'email', 'Write to Maria <maria.silva+shop@mail.example.com.br>.'],
+    ['e-mail in an address without a path', 'email', 'https://example.com?to=maria@example.com'],
+    ['e-mail after a #', 'email', 'https://example.com#maria@example.com'],
     ['card', 'card', '4242424242424242'],
     ['card with spaces', 'card', 'card 4242 4242 4242 4242, thanks'],
     ['card with dashes', 'card', '5555-5555-5555-4444'],
