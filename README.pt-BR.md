@@ -61,7 +61,7 @@ Ele passa a procurar esses valores exatos, com letras maiúsculas ou minúsculas
 
 `nothing found` (nada encontrado) quer dizer que tudo que foi enviado para aquele endereço foi lido, e nenhum dos tipos acima estava ali.
 
-`not inspected` (não inspecionado) quer dizer que algo não pôde ser lido: uma imagem, um protocol buffer, um corpo com mais de 5 MB, uma conexão com banco de dados, UDP ou uma requisição cortada porque o processo foi encerrado à força. Quando uma parte do conteúdo pôde ser lida, a linha mostra o que havia nela.
+`not inspected` (não inspecionado) quer dizer que algo não pôde ser lido: uma imagem, um protocol buffer, um corpo com mais de 5 MB, uma conexão com banco de dados, UDP, uma requisição cortada porque o processo foi encerrado à força ou um processo que continua depois que o seu comando terminou. Quando uma parte do conteúdo pôde ser lida, a linha mostra o que havia nela.
 
 ## No CI
 
