@@ -61,7 +61,7 @@ It then looks for these exact values in any case, and also in base64, in hex and
 
 `nothing found` means that everything sent to that host was read, and none of the kinds above was in it.
 
-`not inspected` means that something could not be read: an image, a protocol buffer, a body over 5 MB, a database connection, UDP, or a request that was cut because the process was killed. When part of the content could be read, the line shows what was in that part.
+`not inspected` means that something could not be read: an image, a protocol buffer, a body over 5 MB, a database connection, UDP, a request that was cut because the process was killed, or a process that goes on after your command has ended. When part of the content could be read, the line shows what was in that part.
 
 ## In CI
 

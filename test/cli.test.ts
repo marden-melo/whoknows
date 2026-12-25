@@ -238,6 +238,18 @@ suite('the command', { concurrency: 4 }, () => {
     assert.deepEqual(normal.report.hosts, [])
   })
 
+  test('a process that goes on after the command is not called clean', async () => {
+    const { report } = await watch(`
+      import { spawn } from 'node:child_process'
+      const wait = 'setTimeout(() => {}, 6000)'
+      spawn(process.execPath, ['--eval', wait], { detached: true, stdio: 'ignore' }).unref()
+      // Until it has been loaded in the other process.
+      await new Promise((done) => setTimeout(done, 1500))`)
+    assert.deepEqual(factsOf(report, '(a process that is still running)'), [
+      '? it did not end with the command, and what it sends from now on is not seen',
+    ])
+  })
+
   test('mistakes say what to do next', async () => {
     const messages: [args: string[], message: RegExp][] = [
       [['dev'], /no command "dev"\. For a script of your package\.json: whoknows -- npm run dev/],
