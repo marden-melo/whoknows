@@ -36,14 +36,14 @@ Whether each line is fine is up to you. Whoknows reports facts. It does not say 
 
 ## What it finds
 
-| Name    | What it is                                                                                                 |
-| ------- | ---------------------------------------------------------------------------------------------------------- |
-| `email` | E-mail addresses                                                                                           |
-| `card`  | Payment cards, by brand and check digit                                                                    |
-| `cpf`   | Brazilian personal documents, by their check digits                                                        |
-| `cnpj`  | Brazilian company documents, by their check digits, including the new ones with letters                    |
-| `phone` | Phone numbers that start with `+` and the country code, or that are in a field with a name such as `phone` |
-| `iban`  | Bank accounts of the countries that use IBAN, by length and check digits                                   |
+| Name    | What it is                                                                                                          |
+| ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `email` | E-mail addresses                                                                                                    |
+| `card`  | Payment cards, by brand and check digit                                                                             |
+| `cpf`   | Brazilian personal documents, by their check digits                                                                 |
+| `cnpj`  | Brazilian company documents, by their check digits, including the new ones with letters                             |
+| `phone` | Phone numbers that start with `+` and the country code, or that are in a field with a name such as `phone` or `tel` |
+| `iban`  | Bank accounts of the countries that use IBAN, by length and check digits                                            |
 
 It looks in the address, the headers and the body, and inside JSON, forms, uploads, compressed content, percent-encoding and base64.
 
