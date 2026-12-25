@@ -130,7 +130,7 @@ export class Scanner {
 
     const boundary = /^multipart\/.*?boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(type)
     if (boundary && level < MAX_DEPTH) {
-      return this.#multipart(content, boundary[1] ?? boundary[2]!, cut, field, part, out, level)
+      return this.#multipart(content, boundary[1] ?? boundary[2]!, field, part, out, level)
     }
     const text = readText(content, type, cut)
     if (text === undefined) {
@@ -153,7 +153,6 @@ export class Scanner {
   #multipart(
     bytes: Buffer,
     boundary: string,
-    cut: boolean,
     parent: string | null,
     part: Part,
     out: Output,
@@ -163,8 +162,9 @@ export class Scanner {
     let start = bytes.indexOf(mark)
     while (start !== -1) {
       const end = bytes.indexOf(mark, start + mark.length)
-      if (end === -1 && !cut) break
       const piece = bytes.subarray(start + mark.length, end === -1 ? undefined : end)
+      // The end of the form. Without it the sending was cut, but the last part may have left.
+      if (end === -1 && piece.toString('latin1', 0, 2) === '--') break
       const { headers, content } = readPart(piece.subarray(2))
       const disposition = headers.get('content-disposition') ?? ''
       const name = /\bname="?([^";]+)/i.exec(disposition)?.[1]
