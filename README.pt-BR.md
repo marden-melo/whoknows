@@ -36,14 +36,14 @@ Decidir se cada linha está certa é com você. O whoknows mostra fatos. Ele nã
 
 ## O que ele encontra
 
-| Nome    | O que é                                                                                                                   |
-| ------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `email` | Endereços de e-mail                                                                                                       |
-| `card`  | Cartões de pagamento, pela bandeira e pelo dígito verificador                                                             |
-| `cpf`   | CPF, pelos dígitos verificadores                                                                                          |
-| `cnpj`  | CNPJ, pelos dígitos verificadores, inclusive o novo, com letras                                                           |
-| `phone` | Telefones que começam com `+` e o código do país, ou que estão em um campo com nome como `phone`, `telefone` ou `celular` |
-| `iban`  | Contas bancárias dos países que usam IBAN, pelo tamanho e pelos dígitos verificadores                                     |
+| Nome    | O que é                                                                                                                          |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `email` | Endereços de e-mail                                                                                                              |
+| `card`  | Cartões de pagamento, pela bandeira e pelo dígito verificador                                                                    |
+| `cpf`   | CPF, pelos dígitos verificadores                                                                                                 |
+| `cnpj`  | CNPJ, pelos dígitos verificadores, inclusive o novo, com letras                                                                  |
+| `phone` | Telefones que começam com `+` e o código do país, ou que estão em um campo com nome como `phone`, `tel`, `telefone` ou `celular` |
+| `iban`  | Contas bancárias dos países que usam IBAN, pelo tamanho e pelos dígitos verificadores                                            |
 
 Ele procura no endereço, nos cabeçalhos e no corpo, e dentro de JSON, formulários, uploads, conteúdo comprimido, percent-encoding e base64.
 
