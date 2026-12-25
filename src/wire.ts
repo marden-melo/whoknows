@@ -84,6 +84,15 @@ export class Request {
     })
   }
 
+  /** Headers that come after the body. */
+  trailers(trailers: [string, string][]): void {
+    const { scanner, later } = this.#context
+    if (!trailers.length) return
+    later(() => {
+      for (const [name, value] of trailers) scanner.header(name, value, this.#to)
+    })
+  }
+
   write(chunk: Uint8Array): void {
     if (!this.#done) this.#copy.add(chunk)
   }
@@ -184,10 +193,7 @@ class Start implements Reader {
   #request(head: string, rest: Buffer): Next {
     const [, method, url] = HTTP.exec(head)!
     const lines = head.trimStart().split('\r\n').slice(1)
-    const headers = lines.flatMap((line): [string, string][] => {
-      const colon = line.indexOf(':')
-      return colon > 0 ? [[line.slice(0, colon), line.slice(colon + 1).trim()]] : []
-    })
+    const headers = lines.flatMap(readHeader)
     const find = (name: string) => headers.find((item) => item[0].toLowerCase() === name)?.[1]
 
     if (method === 'CONNECT') {
@@ -226,6 +232,11 @@ class Start implements Reader {
     to.closed()
     this.#bytes = NOTHING
   }
+}
+
+function readHeader(line: string): [string, string][] {
+  const colon = line.indexOf(':')
+  return colon > 0 ? [[line.slice(0, colon), line.slice(colon + 1).trim()]] : []
 }
 
 class SizedBody implements Reader {
@@ -286,7 +297,8 @@ class ChunkedBody implements Reader {
       else if (this.#state === 'size') {
         this.#left = parseInt(line, 16) || 0
         this.#state = this.#left ? 'data' : 'trailer'
-      } else if (!line) {
+      } else if (line) this.#request.trailers(readHeader(line))
+      else {
         this.#request.end()
         return { reader: this.#next, rest: bytes.subarray(position) }
       }
@@ -295,6 +307,7 @@ class ChunkedBody implements Reader {
   }
 
   end(): void {
+    if (this.#state === 'trailer') this.#request.trailers(readHeader(this.#line))
     this.#request.end()
   }
 }

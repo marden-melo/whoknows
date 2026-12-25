@@ -82,6 +82,17 @@ const cases: [name: string, stream: Buffer, facts: string[], sent: number][] = [
     2,
   ],
   [
+    'data in the trailers',
+    bytes(
+      post(
+        `${chunked('hello', 7)}0\r\nX-User: ${EMAIL}\r\nX-End: 1\r\n\r\n`,
+        'Transfer-Encoding: chunked',
+      ),
+    ),
+    ['email header x-user'],
+    1,
+  ],
+  [
     'WebSocket messages, whole and in fragments',
     Buffer.concat([
       upgrade,

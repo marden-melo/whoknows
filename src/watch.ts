@@ -353,12 +353,16 @@ function watchSessions(prototype: ClientHttp2Session, context: Context): void {
   } as typeof request)
 }
 
-type StreamPrototype = Pick<ClientHttp2Stream, '_write' | '_final' | '_destroy'> & {
+type StreamPrototype = Pick<
+  ClientHttp2Stream,
+  '_write' | '_final' | '_destroy' | 'sendTrailers'
+> & {
   _writev: NonNullable<ClientHttp2Stream['_writev']>
 }
 
 function watchStreams(prototype: StreamPrototype, requests: WeakMap<object, Sending>): void {
   const { _write: write, _writev: writev, _final: final, _destroy: destroy } = prototype
+  const { sendTrailers } = prototype
   const add = (stream: object, isList: boolean, data: unknown, encoding: string) =>
     quietly(() => {
       const sending = requests.get(stream)
@@ -386,6 +390,10 @@ function watchStreams(prototype: StreamPrototype, requests: WeakMap<object, Send
   prototype._final = like(final, function (this: object, ...args) {
     end(this)
     return Reflect.apply(final, this, args)
+  })
+  prototype.sendTrailers = like(sendTrailers, function (this: object, ...args) {
+    Reflect.apply(sendTrailers, this, args)
+    quietly(() => requests.get(this)?.request?.trailers(readHeaders(args[0])))
   })
   prototype._destroy = like(destroy, function (this: object, ...args) {
     end(this)

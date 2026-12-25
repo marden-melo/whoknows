@@ -92,6 +92,20 @@ suite('clients', { concurrency: 4 }, () => {
     })
   }
 
+  test('the trailers of HTTP/2', async () => {
+    const port = await serveTls()
+    const { report, stderr } = await watch(`
+      import { connect } from 'node:http2'
+      const session = connect('https://localhost:${port}/')
+      const stream = session.request({ ':method': 'POST' }, { waitForTrailers: true })
+      stream.on('wantTrailers', () => stream.sendTrailers({ 'x-user': 'maria@example.com' }))
+      stream.end('hello')
+      for await (const _ of stream);
+      session.close()`)
+    assert.equal(stderr, '')
+    assert.deepEqual(factsOf(report, port), ['email header x-user'])
+  })
+
   test('ws, with compression and binary messages', async () => {
     const { report, stderr } = await watch(`
       import { WebSocket, WebSocketServer } from 'ws'
