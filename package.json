@@ -1,6 +1,6 @@
 {
   "name": "whoknows",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Run your Node.js app under it and see which personal data it sends to which outside service.",
   "keywords": [
     "privacy",
