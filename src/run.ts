@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { constants, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { readEscapes } from './escapes.ts'
 import { FOLDER_VARIABLE, LogReader, SETTINGS_FILE, type Settings } from './log.ts'
 import { withPreload } from './node-options.ts'
 import { Collector, type News, type Report } from './report.ts'
@@ -77,6 +78,7 @@ export async function run(
       await sleep(50)
     }
     update()
+    for (const { name, reason } of readEscapes(folder)) collector.addUnwatched(name, reason)
     if (collector.running.some(isAlive)) {
       const reason = 'it did not end with the command, and what it sends from now on is not seen'
       collector.addUnwatched('(a process that is still running)', reason)

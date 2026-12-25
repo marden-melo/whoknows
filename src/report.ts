@@ -17,16 +17,10 @@ export interface Report {
   hosts: HostReport[]
 }
 
-const WORKER = '(a worker thread)'
-const OWN_ENV = 'the app started it with an env that leaves out NODE_OPTIONS'
-
 /** Puts together what all the processes and threads have told. */
 export class Collector {
   readonly #hosts = new Map<string, HostReport>()
   readonly #threads = new Map<string, Thread>()
-  /** The worker threads that were created, and all that said that they are watched. */
-  readonly #workers = new Set<string>()
-  readonly #started = new Set<string>()
   /** Why some process could not be watched. */
   failure: string | undefined
 
@@ -34,13 +28,8 @@ export class Collector {
   add(file: string, entry: Entry): News | undefined {
     let thread = this.#threads.get(file)
     if (!thread) this.#threads.set(file, (thread = { hosts: new Map(), open: new Map() }))
-    if (entry.type === 'start') {
-      thread.pid = entry.pid
-      this.#started.add(`${entry.pid} ${entry.thread}`)
-    } else if (entry.type === 'worker') this.#workers.add(`${entry.pid} ${entry.thread}`)
-    else if (entry.type === 'escaped') {
-      this.addUnwatched(`(child process ${entry.script ?? 'of node'})`, OWN_ENV)
-    } else if (entry.type === 'end') thread.pid = undefined
+    if (entry.type === 'start') thread.pid = entry.pid
+    else if (entry.type === 'end') thread.pid = undefined
     else if (entry.type === 'failed') this.failure = entry.reason
     else if (entry.type === 'host') {
       const { name, local } = entry
@@ -90,9 +79,6 @@ export class Collector {
   /** Undefined when no process was watched. */
   finish(): Report | undefined {
     if (!this.#threads.size) return undefined
-    if ([...this.#workers].some((worker) => !this.#started.has(worker))) {
-      this.addUnwatched(WORKER, OWN_ENV)
-    }
     for (const { open } of this.#threads.values()) {
       for (const [host, count] of open) {
         const reason = 'something that was still being read when the process ended'
