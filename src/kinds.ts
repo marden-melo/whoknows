@@ -31,7 +31,7 @@ const GENERATED = /^(?:[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}|[
 /** As in `git@github.com:someone/project.git`. */
 const REMOTE_PATH = /^:[\w.-]+\//
 /** What comes before the `@` is then a password or a key, as in `postgres://user:pass@host`. */
-const URL_LOGIN = /:\/\/[^\s/"'<>]*$/
+const URL_LOGIN = /:\/\/[^\s/?#"'<>]*$/
 
 function hasEmail(text: string): boolean {
   for (let at = text.indexOf('@'); at !== -1; at = text.indexOf('@', at + 1)) {
