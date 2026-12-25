@@ -35,6 +35,7 @@ node src/cli.ts -- node your-app.js
 | `src/report.ts`       | Joins the notes into a report                                                   |
 | `src/accepted.ts`     | The file used by `--save` and `--baseline`                                      |
 | `src/run.ts`          | Runs your command and waits for its processes                                   |
+| `src/escapes.ts`      | Finds the processes and threads that the app starts without the preload         |
 | `src/node-options.ts` | Adds the preload to `NODE_OPTIONS`                                              |
 | `src/format.ts`       | The text it prints                                                              |
 | `src/cli.ts`          | The command line                                                                |
