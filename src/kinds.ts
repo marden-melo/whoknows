@@ -60,12 +60,31 @@ const ID_FIELD =
   /(?:^|[._[\]-])(?:u?u?ids?|ts|time|timestamp|nonce|seq|trace|span|pixel|barcode|gtin|imei|(?:order|tracking|invoice)_?number)(?:\[\])*$|(?:Id|ID|Ids|IDs|At|(?:order|tracking|invoice)Number)(?:\[\])*$/
 
 function hasCard(text: string, field: string): boolean {
-  for (const [found] of text.matchAll(CARD)) {
+  const fits = (found: string) => {
+    const isWhole = /^\d+$/.test(found)
+    if (isWhole ? ID_FIELD.test(field) : !CARD_GROUPS.test(found)) return false
     const digits = found.replace(/\D/g, '')
-    if (!CARD_BRAND.test(digits) || !passesLuhn(digits)) continue
-    if (found === digits ? !ID_FIELD.test(field) : CARD_GROUPS.test(found)) return true
+    return CARD_BRAND.test(digits) && passesLuhn(digits)
+  }
+  CARD.lastIndex = 0
+  for (let match; (match = CARD.exec(text));) {
+    const [found] = match
+    if (withoutLastWords(found).some(fits)) return true
+    // It may have started in a date or in another number before the card. Four groups of four are
+    // read as one number, because a list of such numbers would have a card by chance.
+    const next = CARD_GROUPS.test(found) ? -1 : found.search(/ \d{4}/)
+    if (next !== -1) CARD.lastIndex = match.index + next
   }
   return false
+}
+
+/** The text, and what is left of it without the numbers at its end, which can be something else. */
+function withoutLastWords(found: string): string[] {
+  const all = [found]
+  for (let end = found.length; (end = found.lastIndexOf(' ', end - 1)) > 0;) {
+    all.push(found.slice(0, end))
+  }
+  return all
 }
 
 function passesLuhn(digits: string): boolean {
@@ -128,9 +147,9 @@ function checkDigits(base: string, highestWeight: number): string {
 
 const PHONE = /(?<![\w+])\+[1-9]\d{0,3}(?:[ .-]?\(?\d{1,5}\)?){1,6}(?!\w)/g
 const PHONE_FIELD =
-  /(?:(?:phone|mobile|celular|fone|whatsapp|msisdn)|(?:^|[._[\]-])(?:tel|cell?))(?:_?number|\[\])*$/i
+  /(?:(?:phone|mobile|celular|fone|whatsapp|msisdn)s?|(?:^|[._[\]-])(?:tel|cell?))(?:[._]?numbers?|\[\])*$/i
 /** As in `homeTel`. These are too short to be looked for inside a word, such as `hotel`. */
-const PHONE_FIELD_IN_CAMEL_CASE = /[a-z\d](?:Tel|Cell?)(?:_?[Nn]umber|\[\])*$/
+const PHONE_FIELD_IN_CAMEL_CASE = /[a-z\d](?:Tel|Cell?)(?:[._]?[Nn]umbers?|\[\])*$/
 
 function hasPhone(text: string, field: string): boolean {
   const fits = (found: string) => /^\d{10,15}$/.test(found.replace(/\D/g, ''))
@@ -138,10 +157,12 @@ function hasPhone(text: string, field: string): boolean {
   const isComplete = (found: string) => found[1] !== '1' || found.replace(/\D/g, '').length === 11
   const isPhoneField = PHONE_FIELD.test(field) || PHONE_FIELD_IN_CAMEL_CASE.test(field)
   if (isPhoneField && /^[\d\s().+-]{10,25}$/.test(text) && fits(text)) return true
-  return (text.match(PHONE) ?? []).some((found) => fits(found) && isComplete(found))
+  return (text.match(PHONE) ?? [])
+    .flatMap(withoutLastWords)
+    .some((found) => fits(found) && isComplete(found))
 }
 
-const IBAN = /(?<!\w)[A-Z]{2}\d{2}(?: ?[A-Z\d]{4}){2,7}(?: ?[A-Z\d]{1,3})?(?!\w)/gi
+const IBAN_START = /(?<!\w)[A-Z]{2}\d{2}(?= ?[A-Z\d]{4})/gi
 const IBAN_LENGTH: Record<string, number> = {
   ...{ AD: 24, AE: 23, AT: 20, BE: 16, BG: 22, BR: 29, CH: 21, CY: 28, CZ: 24, DE: 22, DK: 18 },
   ...{ EE: 20, ES: 24, FI: 18, FR: 27, GB: 22, GR: 27, HR: 21, HU: 28, IE: 22, IL: 23, IS: 26 },
@@ -149,17 +170,37 @@ const IBAN_LENGTH: Record<string, number> = {
   ...{ RO: 24, SA: 24, SE: 24, SI: 19, SK: 24, SM: 27, TR: 26, UA: 29 },
 }
 
+/** What comes after the start, by length. The words after an IBAN can look like more of it. */
+const IBAN_REST = new Map(
+  Object.values(IBAN_LENGTH).map((length) => {
+    const last = length % 4 ? ` ?[A-Z\\d]{${length % 4}}` : ''
+    const groups = Math.floor(length / 4) - 1
+    return [length, new RegExp(`(?: ?[A-Z\\d]{4}){${groups}}${last}(?!\\w)`, 'iy')]
+  }),
+)
+
 function hasIban(text: string, field: string): boolean {
-  return [...text.matchAll(IBAN)].some(({ 0: found, index }) => {
-    const iban = found.replaceAll(' ', '').toUpperCase()
+  for (const { 0: start, index } of text.matchAll(IBAN_START)) {
+    const pattern = IBAN_REST.get(IBAN_LENGTH[start.slice(0, 2).toUpperCase()] ?? 0)
+    if (!pattern) continue
+    pattern.lastIndex = index + start.length
+    const [rest] = pattern.exec(text) ?? []
+    if (rest === undefined) continue
+    const found = (start + rest).replaceAll(' ', '')
+    if (remainderOf(found) !== 1) continue
     // Ids are often in lower case, so there the name has to say it.
-    const isCalledIban = /iban/i.test(field + text.slice(Math.max(0, index - 20), index))
-    if (/[a-z]/.test(found) && !isCalledIban) return false
-    if (iban.length !== IBAN_LENGTH[iban.slice(0, 2)]) return false
-    let rest = 0
-    for (const character of iban.slice(4) + iban.slice(0, 4)) {
-      for (const digit of String(parseInt(character, 36))) rest = (rest * 10 + Number(digit)) % 97
-    }
-    return rest === 1
-  })
+    const before = text.slice(Math.max(0, index - 20), index)
+    if (!/[a-z]/.test(found) || /iban/i.test(field + before)) return true
+  }
+  return false
+}
+
+/** Of the division by 97, with the start at the end and each letter as a number from 10 to 35. */
+function remainderOf(iban: string): number {
+  let remainder = 0
+  for (let index = 0; index < iban.length; index++) {
+    const value = parseInt(iban[(index + 4) % iban.length]!, 36)
+    remainder = (remainder * (value < 10 ? 10 : 100) + value) % 97
+  }
+  return remainder
 }
