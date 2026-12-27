@@ -41,6 +41,22 @@ suite('found', () => {
     ['IBAN', 'iban', 'DE89 3704 0044 0532 0130 00'],
     ['IBAN without spaces', 'iban', 'GB82WEST12345698765432'],
     ['IBAN in lower case, in its field', 'iban', 'de89370400440532013000', 'iban'],
+    ['IBAN before a word', 'iban', 'Transfer to ES9121000418450200051332 from Maria'],
+    ['IBAN with spaces before a word', 'iban', 'to ES91 2100 0418 4502 0005 1332 for Maria'],
+    ['phone before a date', 'phone', 'Call +55 11 98765-4321 2026-12-27'],
+    ['phone before a time', 'phone', '+1 415 555 2671 10:30'],
+    ['phone after another number', 'phone', '20 +55 11 98765-4321'],
+    ['card after a date', 'card', '2026-12-27 4242 4242 4242 4242'],
+    ['card before a date', 'card', '3782 822463 10005 12/27'],
+    ['two cards', 'card', '4242 4242 4242 4243 5555 5555 5555 4444'],
+    ...['phones[]', 'phone.number', 'phoneNumbers[]', 'phones[].number', 'homeTel.number'].map(
+      (field): [string, string, string, string] => [
+        `phone in ${field}`,
+        'phone',
+        '11987654321',
+        field,
+      ],
+    ),
     ['more than one', 'cpf email', 'maria@example.com 529.982.247-25'],
   ]
   for (const [name, kind, text, field] of cases) {
@@ -81,6 +97,13 @@ suite('left alone', () => {
     ['time zone', '2026-12-23T10:00:00+0300'],
     ['IBAN with a wrong digit', 'DE88370400440532013000'],
     ['IBAN in lower case without a name', 'de89370400440532013000'],
+    ['IBAN with a wrong digit before a word', 'ES9021000418450200051332 from Maria'],
+    ['IBAN that is too long', 'ES91210004184502000513321'],
+    ['short number with a sign before a date', '+12 345 2026-12-27 10:30'],
+    ['numbers in a row', '1200 3400 5600 7800 9100 2300 4500'],
+    ['dates and times', '2026-12-27 10:30:00 2026-12-28 11:45:00 2027-01-31'],
+    ['card with a wrong digit after a date', '2026-12-27 4242 4242 4242 4243'],
+    ['amount in the field of phones', '1250', 'phones.total'],
     ['IP address', '203.0.113.195'],
   ]
   for (const [name, text, field] of cases) {
@@ -105,8 +128,43 @@ test('random identifiers rarely look like personal data', () => {
   assert.ok(alarms <= 10, `${alarms} of 10000`)
 })
 
+test('random numbers in a text rarely look like personal data', () => {
+  let state = 7
+  const random = () => (state = (state * 48271) % 2147483647) / 2147483647
+  const digits = (length: number) =>
+    Array.from({ length }, () => Math.floor(random() * 10)).join('')
+  const letters = () => String.fromCharCode(65 + random() * 26, 65 + random() * 26)
+  let alarms = 0
+  for (let round = 0; round < 2000; round++) {
+    const texts = [
+      `2026-12-27 ${digits(5)} ${digits(4)} ${digits(6)}`,
+      `${letters()}${digits(6)} ${digits(4)} total ${digits(3)}`,
+      `${digits(2)}.${digits(3)} ${digits(8)} ${digits(4)}-${digits(2)}-${digits(2)}`,
+      Array.from({ length: 8 }, () => digits(3)).join(' '),
+      `+${digits(4)} ${digits(3)}`,
+    ]
+    for (const text of texts) if (findKinds(text, 'reference').size) alarms++
+  }
+  assert.ok(alarms <= 10, `${alarms} of 10000`)
+})
+
 test('a long text without anything takes no time', () => {
-  for (const piece of ['a', '@', 'a@', '1 ', '+1', 'A1', '://', '%40']) {
+  for (const piece of [
+    'a',
+    '@',
+    'a@',
+    '1 ',
+    '+1',
+    'A1',
+    '://',
+    '%40',
+    'ES91 ',
+    'ES91 2100 ',
+    '+55 11 ',
+    '4242 ',
+    '2026-12-27 ',
+    '12 4242',
+  ]) {
     const start = performance.now()
     findKinds(piece.repeat(500_000))
     assert.ok(performance.now() - start < 5000, piece)
