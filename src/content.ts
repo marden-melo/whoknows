@@ -43,6 +43,9 @@ const DATA_URL = /data:([\w.+/-]*)[^,\s"']{0,100},$/
 const SHORTEST = 4
 /** From this size on, base64 that is not text is taken for a file and not for a key. */
 const FILE_IN_BASE64 = 1024
+/** Shorter pieces of such a text can't have any of the kinds in them. */
+const SHORTEST_BASE64 = 16
+const MOST_PREFIXES = 16
 
 /** Reads the content of transmissions and reports what is in them. */
 export class Scanner {
@@ -230,7 +233,7 @@ export class Scanner {
     depth: number,
   ): void {
     if (typeof value === 'string') this.#text(value, field, part, out, as, depth + 1)
-    else if (typeof value === 'number') this.#leaf(String(value), field, part, out, as)
+    else if (typeof value === 'number') this.#leaf(numberText(value, field), field, part, out, as)
     else if (Array.isArray(value)) {
       for (const item of value) this.#walk(item, `${field ?? ''}[]`, part, out, as, depth)
     } else if (typeof value === 'object' && value !== null) {
@@ -307,7 +310,14 @@ export class Scanner {
       if (text !== undefined) return this.#text(text, field, part, out, 'base64', depth + 1)
     }
     const decode = findCompression(start)
-    if (!decode && type === undefined && token.length < FILE_IN_BASE64) return
+    if (!decode && type === undefined && token.length < FILE_IN_BASE64) {
+      for (const piece of afterPrefixes(token)) {
+        if (readText(Buffer.from(piece.slice(0, 64), 'base64'), '', true) === undefined) continue
+        const text = readText(Buffer.from(piece, 'base64'), '', true)
+        if (text !== undefined) this.#text(text, field, part, out, 'base64', depth + 1)
+      }
+      return
+    }
     if (!decode) return out.unread(`${this.#format(type ?? '') || 'binary'} content in base64`)
     const bytes = decompress(decode, Buffer.from(token, 'base64'), out)
     const text = bytes && readText(bytes, '')
@@ -347,6 +357,26 @@ function remember<T>(answers: Map<string, T>, name: string, find: () => T): T {
     if (answers.size < 5000) answers.set(name, answer)
   }
   return answer
+}
+
+/** A CPF that is sent as a number loses the zeros at its start. */
+const numberText = (value: number, field: string | null): string =>
+  /cpf/i.test(field ?? '') && value >= 1e8 ? String(value).padStart(11, '0') : String(value)
+
+/**
+ * Base64 can come after a path or a prefix with characters of its own alphabet, as in
+ * `/unsubscribe/bWFy` and `session_bWFy`, and before the rest of a path.
+ */
+function afterPrefixes(token: string): string[] {
+  const starts = [0]
+  for (const { index } of token.matchAll(/[/_-]/g)) {
+    if (starts.push(index + 1) > MOST_PREFIXES) break
+  }
+  const pieces = starts.flatMap((start) => {
+    const end = token.indexOf('/', start)
+    return end === -1 ? [token.slice(start)] : [token.slice(start), token.slice(start, end)]
+  })
+  return pieces.filter((piece) => piece.length >= SHORTEST_BASE64 && piece !== token)
 }
 
 const join = (parent: string | null, name: string): string =>
