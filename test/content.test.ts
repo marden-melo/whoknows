@@ -70,6 +70,46 @@ suite('where it was', () => {
     )
   })
 
+  test('base64 after a path or a prefix', () => {
+    const url = (text: string) => collect((out) => scanner.url(text, out))
+    const data = Buffer.from(EMAIL).toString('base64url')
+    assert.deepEqual(url(`/unsubscribe/${data}`), ['email url base64'])
+    assert.deepEqual(url(`/u/${data}/confirm?a=1`), ['email url base64'])
+    assert.deepEqual(url(`/a/b/c/d/${data}`), ['email url base64'])
+    assert.deepEqual(
+      collect((out) => scanner.header('x-session', `session_${data}`, out)),
+      ['email header x-session base64'],
+    )
+    // Its own alphabet has the same characters.
+    const text = '>>>???~~~ maria@example.com'
+    for (const encoding of ['base64', 'base64url'] as const) {
+      const own = Buffer.from(text).toString(encoding)
+      assert.match(own, /[/_]/)
+      assert.deepEqual(body(`key-${own}`), ['email body base64'])
+    }
+  })
+
+  test('paths, names and random keys are not taken for base64', () => {
+    let state = 42
+    const random = () => (state = (state * 48271) % 2147483647) / 2147483647
+    const key = () => {
+      const bytes = Buffer.from(Array.from({ length: 48 }, () => Math.floor(random() * 256)))
+      return bytes.toString('base64url')
+    }
+    for (let round = 0; round < 5000; round++) {
+      assert.deepEqual(body(`/v1/${key()}/sk_live_${key()}`), [])
+    }
+    const names =
+      '/assets/some-long-name_of-a-file/another-long-name/3f1c2b9a-1111-4222-8333-444455556666'
+    assert.deepEqual(body(names), [])
+  })
+
+  test('a CPF that lost its first zeros as a number', () => {
+    const cpf = 1234567890
+    assert.deepEqual(body(JSON.stringify({ cpf })), ['cpf body cpf'])
+    assert.deepEqual(body(JSON.stringify({ order: cpf, cpf: cpf + 1, cpfs: { total: 12 } })), [])
+  })
+
   test('names never carry a value', () => {
     const data = {
       [EMAIL]: { ok: EMAIL },
@@ -225,8 +265,12 @@ suite('not readable', () => {
 
 test('a big body is read in reasonable time', () => {
   const row = { id: 'a1b2c3', name: 'x'.repeat(50), value: 12.5, path: '/a/b/c-d_e' }
-  const text = JSON.stringify(Array.from({ length: BODY_LIMIT / 120 }, () => row))
-  const start = performance.now()
-  assert.deepEqual(body(text), [])
-  assert.ok(performance.now() - start < 10_000)
+  const rows = JSON.stringify(Array.from({ length: BODY_LIMIT / 120 }, () => row))
+  // What looks like base64 with a prefix, as many times as it fits.
+  const words = `${'ab-c/'.repeat(200)} `
+  for (const text of [rows, words.repeat(BODY_LIMIT / words.length)]) {
+    const start = performance.now()
+    assert.deepEqual(body(text), [])
+    assert.ok(performance.now() - start < 10_000)
+  }
 })
