@@ -142,6 +142,7 @@ suite('the app does not change', { concurrency: 4 }, () => {
         net.Socket.prototype._destroy, tls.connect, http2.connect, dgram.Socket.prototype.send,
       ]
       console.log(all.map((item) => [item.name, item.length]), connect === http2.connect)
+      console.log(all.map((item) => Object.getOwnPropertySymbols(item).map(String)))
       console.log(process.execArgv, process.argv.length)`.replace(', require === undefined', ''),
     )
   })

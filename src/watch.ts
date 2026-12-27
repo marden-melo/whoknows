@@ -3,6 +3,7 @@ import http2, { type ClientHttp2Session, type ClientHttp2Stream } from 'node:htt
 import { syncBuiltinESMExports } from 'node:module'
 import net, { type Socket } from 'node:net'
 import tls, { type TLSSocket } from 'node:tls'
+import { promisify } from 'node:util'
 import { Scanner, type Finding } from './content.ts'
 import { watchEscapes } from './escapes.ts'
 import { createLog, FOLDER_VARIABLE, readSettings, type Entry } from './log.ts'
@@ -297,15 +298,29 @@ function readChunks(writev: boolean, data: unknown, encoding: string): Uint8Arra
 function watchHttp2(context: Context): void {
   const { connect } = http2
   let isPrepared = false
-  http2.connect = like(connect, function (this: unknown, ...args: unknown[]) {
+  const prepare = (session: ClientHttp2Session) => {
+    if (isPrepared) return
+    isPrepared = true
+    // The class itself is not exported.
+    quietly(() => watchSessions(Object.getPrototypeOf(session) as ClientHttp2Session, context))
+  }
+  const watched = like(connect, function (this: unknown, ...args: unknown[]) {
     const session = Reflect.apply(connect, this, args) as ClientHttp2Session
-    if (!isPrepared) {
-      isPrepared = true
-      // The class itself is not exported.
-      quietly(() => watchSessions(Object.getPrototypeOf(session) as ClientHttp2Session, context))
-    }
+    prepare(session)
     return session
   } as typeof connect)
+  // What `util.promisify` gives calls the original one inside Node.js, and not ours.
+  const property = Object.getOwnPropertyDescriptor(connect, promisify.custom)
+  if (property) {
+    const original = property.value as (...args: unknown[]) => Promise<ClientHttp2Session>
+    const value = like(original, async function (this: unknown, ...args: unknown[]) {
+      const session = await Reflect.apply(original, this, args)
+      prepare(session)
+      return session
+    })
+    Object.defineProperty(watched, promisify.custom, { ...property, value })
+  }
+  http2.connect = watched
 }
 
 interface Sending {

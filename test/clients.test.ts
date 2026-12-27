@@ -44,6 +44,18 @@ const clients: [name: string, code: string][] = [
      session.close()`,
   ],
   [
+    'HTTP/2 with a promise',
+    `import http2 from 'node:http2'
+     import { promisify } from 'node:util'
+     const session = await promisify(http2.connect)(url)
+     const stream = session.request({ ':method': 'POST', ':path': '/' })
+     stream.end(data)
+     for await (const _ of stream);
+     session.close()
+     const refused = await promisify(http2.connect)('https://localhost:1').catch(({ code }) => code)
+     if (refused !== 'ECONNREFUSED') throw new Error(refused)`,
+  ],
+  [
     'undici with HTTP/2',
     `import { Agent, request } from 'undici'
      const dispatcher = new Agent({ allowH2: true })
