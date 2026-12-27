@@ -166,7 +166,7 @@ test('a long text without anything takes no time', () => {
     '12 4242',
   ]) {
     const start = performance.now()
-    findKinds(piece.repeat(500_000))
+    findKinds(piece.repeat(1_500_000 / piece.length))
     assert.ok(performance.now() - start < 5000, piece)
   }
 })

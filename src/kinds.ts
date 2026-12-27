@@ -199,7 +199,8 @@ function hasIban(text: string, field: string): boolean {
 function remainderOf(iban: string): number {
   let remainder = 0
   for (let index = 0; index < iban.length; index++) {
-    const value = parseInt(iban[(index + 4) % iban.length]!, 36)
+    const code = iban.charCodeAt((index + 4) % iban.length)
+    const value = code < 58 ? code - 48 : (code & 31) + 9
     remainder = (remainder * (value < 10 ? 10 : 100) + value) % 97
   }
   return remainder
