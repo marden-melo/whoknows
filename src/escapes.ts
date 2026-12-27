@@ -25,6 +25,12 @@ const REASON: Record<Loss, string> = {
 const EXTENSION = '.escapes'
 const windows = process.platform === 'win32'
 
+/** In quotes, NODE_OPTIONS has two backslashes for each one. */
+const withoutEscapes = (text: string) => text.replace(/\\(?=["\\])/g, '')
+/** Our preload, `.cjs` or `.cts`. The app can have a file with the same name in another folder. */
+const PRELOAD = withoutEscapes(join(import.meta.dirname, 'preload.c'))
+const hasPreload = (options: string) => withoutEscapes(options).includes(PRELOAD)
+
 /** What was started: a program and its arguments. */
 interface Started {
   words: string[]
@@ -43,8 +49,7 @@ export function watchEscapes(folder: string, variable: string): void {
   const threads = process.getBuiltinModule('node:worker_threads')
 
   const isWatched = (env: Environment) =>
-    Boolean(readVariable(env, variable)) &&
-    /preload\.c[jt]s/i.test(readVariable(env, 'NODE_OPTIONS') ?? '')
+    Boolean(readVariable(env, variable)) && hasPreload(readVariable(env, 'NODE_OPTIONS') ?? '')
 
   const known = new Set<string>()
   const add = (name: string, loss: Loss) => {
@@ -243,8 +248,7 @@ function findInScript(text: string, { env, cwd, loss: before }: Started, depth: 
 }
 
 /** Whether the new value has the old one in it. */
-const keepsOptions = (value: string) =>
-  /[$%]\{?NODE_OPTIONS\b/.test(value) || /preload\.c[jt]s/i.test(value)
+const keepsOptions = (value: string) => /[$%]\{?NODE_OPTIONS\b/.test(value) || hasPreload(value)
 
 const TOKEN =
   /#[^\n]*|\\\n|&&|\|\||[\n;&|(){}]|(?:"(?:\\[^]|[^"\\])*"|'[^']*'|\\[^]|\$\{[^}]*\}|\$\([^)]*\)|[^\s"'\\;&|(){}])+/g
