@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync } from 'node:fs'
+import { realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, suite, test } from 'node:test'
-import { fileURLToPath } from 'node:url'
 import { readEscapes } from '../src/escapes.ts'
 
 const windows = process.platform === 'win32'
-const folder = mkdtempSync(join(tmpdir(), 'escapes-test-'))
+const folder = realpathSync(mkdtempSync(join(tmpdir(), 'escapes test-')))
 after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 10 }))
 
-const module = fileURLToPath(new URL('../src/escapes.ts', import.meta.url))
-write('preload.cjs', `require(${JSON.stringify(module)}).watchEscapes(process.env.NOTES, 'NOTES')`)
+// The preload is always next to it.
+copyFileSync(new URL('../src/escapes.ts', import.meta.url), join(folder, 'escapes.mts'))
+write('preload.cjs', `require('./escapes.mts').watchEscapes(process.env.NOTES, 'NOTES')`)
+write('other/preload.cjs', '')
 write('app.cjs', '')
 
 function write(name: string, content: string): string {
@@ -56,6 +58,10 @@ suite('what gets away', () => {
     [`execSync('node "app.cjs"', { env })`, '(child process app.cjs)'],
     [`spawn('node app.cjs', { env, shell: true })`, '(child process app.cjs)'],
     [`delete process.env.NOTES; spawn(node, ['app.cjs'])`, '(child process app.cjs)'],
+    [
+      `spawn(node, ['app.cjs'], { env: { ...process.env, NODE_OPTIONS: '--require ./other/preload.cjs' } })`,
+      '(child process app.cjs)',
+    ],
     [`new Worker('', { eval: true, env: {} })`, '(a worker thread)'],
   ]
   for (const [code, name] of cases) {
@@ -87,6 +93,7 @@ suite('what gets away', () => {
       prefix: 'NODE_OPTIONS=--no-warnings A=1 node ../app.cjs',
       later: 'node ../app.cjs && NODE_OPTIONS="--no-warnings --no-deprecation" node ../app.cjs',
       env: 'env NODE_OPTIONS= node ../app.cjs',
+      other: 'NODE_OPTIONS="--require ../other/preload.cjs" node ../app.cjs',
       unset: 'unset NODE_OPTIONS; node ../app.cjs',
       file: '../replaces.sh',
       sh: 'sh ../replaces.sh',
